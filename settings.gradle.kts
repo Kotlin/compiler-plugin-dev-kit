@@ -3,6 +3,7 @@ pluginManagement {
     includeBuild("plugins")
     includeBuild("separate-comp-proto")
     repositories {
+        maven("https://redirector.kotlinlang.org/maven/bootstrap")
         gradlePluginPortal()
         mavenCentral()
     }
@@ -29,6 +30,7 @@ dependencyResolutionManagement {
     repositories {
         mavenCentral()
         maven("https://repo.gradle.org/gradle/libs-releases/")
+        maven("https://redirector.kotlinlang.org/maven/bootstrap")
     }
 }
 
