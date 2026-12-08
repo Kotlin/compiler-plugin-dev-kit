@@ -15,6 +15,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Backported `FirTypeRef.toRegularClassSymbol`
+- Backported `FirDiagnosticsHandler` as `BackportedFirDiagnosticsHandler`, next to `BackportedFirDumpHandler` in
+  `compiler-plugin-test`. The version-varying APIs that the handler needs are routed through new `versionHierarchy`
+  groups and `DevKitTestCompat` expect/actual declarations
+    - Its `.diag.txt` dumps are checked through the DevKit's classified-dump mechanism, so per-version golden files
+      work, like `foo.2220.diag.txt` for `2.2.20`, with the highest registered version writing `foo.diag.txt`
+- Backported `IrDiagnosticsHandler` as `BackportedIrDiagnosticsHandler`, next to
+  `BackportedFirDiagnosticsHandler` in `compiler-plugin-test`, reusing its renderer. The JVM and JS test bases
+  register it instead of the upstream handler
+    - Its `.ir.diag.txt` dumps are checked through the DevKit's classified-dump mechanism, like the frontend
+      handler's `.diag.txt` dumps, and `forLoweredIr` renders the lowered IR to `.lowered.ir.diag.txt`. Upstream
+      wrote `.fir.ir.diag.txt` files before `2.4.20`, so consumers regenerate their golden files with
+      `-PupdateTestData`
+
+### Changed
+
+- The DevKit test bases register `BackportedFirDiagnosticsHandler` instead of the upstream `FirDiagnosticsHandler`:
+    - `.diag.txt` dumps are normalized on every supported version: the extension is always `.diag.txt`, and each
+      entry is `/<file>:<line>:<column>: <severity>: <message>`. Upstream wrote `.fir.diag.txt` files with text
+      ranges before `2.4.20`, so consumers regenerate their golden files with `-PupdateTestData`
+    - Test data named `*.fir.kt` gets a `*.fir.diag.txt` dump, instead of upstream's hand-computed `*.diag.txt`,
+      because the classified-dump file naming replaces only the `.kt` extension of the test data file
+    - A `.diag.txt` file that exists without `RENDER_DIAGNOSTICS_FULL_TEXT` now enables the dump and is asserted.
+      The upstream handler failed the test in that case. This is the same auto-enable as `BackportedFirDumpHandler`
+    - The handler renders and asserts nothing on `RENDER_ALL_DIAGNOSTICS_FULL_TEXT` and
+      `USE_LATEST_LANGUAGE_VERSION`. `RENDER_ALL_DIAGNOSTICS_FULL_TEXT` dumps stay unclassified until
+      the upstream backend handlers that write them are backported too, because they write the file through
+      upstream `HandlerUtils.checkFullDiagnosticRender`
+    - The handler never consults the upstream `TestDumpDirectives.DUMP_CLASSIFIER` directive; the DevKit's
+      classified-dump mechanism replaces it
 
 ## [0.2.0] - 2026-12-04
 

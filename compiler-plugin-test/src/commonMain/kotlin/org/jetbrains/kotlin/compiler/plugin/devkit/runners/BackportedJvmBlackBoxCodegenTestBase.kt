@@ -5,7 +5,9 @@
 
 package org.jetbrains.kotlin.compiler.plugin.devkit.runners
 
+import org.jetbrains.kotlin.compiler.plugin.devkit.handlers.BackportedFirDiagnosticsHandler
 import org.jetbrains.kotlin.compiler.plugin.devkit.handlers.BackportedFirDumpHandler
+import org.jetbrains.kotlin.compiler.plugin.devkit.handlers.BackportedIrDiagnosticsHandler
 import org.jetbrains.kotlin.compiler.plugin.devkit.handlers.BackportedIrTextDumpHandler
 import org.jetbrains.kotlin.compiler.plugin.devkit.useFailureSuppressorsCompat
 import org.jetbrains.kotlin.test.FirParser
@@ -14,7 +16,6 @@ import org.jetbrains.kotlin.test.backend.BlackBoxCodegenSuppressor
 import org.jetbrains.kotlin.test.backend.handlers.BytecodeListingHandler
 import org.jetbrains.kotlin.test.backend.handlers.IrTreeVerifierHandler
 import org.jetbrains.kotlin.test.backend.ir.IrConstCheckerHandler
-import org.jetbrains.kotlin.test.backend.ir.IrDiagnosticsHandler
 import org.jetbrains.kotlin.test.builders.TestConfigurationBuilder
 import org.jetbrains.kotlin.test.builders.configureFirHandlersStep
 import org.jetbrains.kotlin.test.builders.configureIrHandlersStep
@@ -29,7 +30,6 @@ import org.jetbrains.kotlin.test.directives.configureFirParser
 import org.jetbrains.kotlin.test.directives.model.RegisteredDirectives
 import org.jetbrains.kotlin.test.directives.model.singleOrZeroValue
 import org.jetbrains.kotlin.test.frontend.fir.handlers.FirCfgDumpHandler
-import org.jetbrains.kotlin.test.frontend.fir.handlers.FirDiagnosticsHandler
 import org.jetbrains.kotlin.test.frontend.fir.handlers.FirResolvedTypesVerifier
 import org.jetbrains.kotlin.test.frontend.fir.handlers.FirScopeDumpHandler
 import org.jetbrains.kotlin.test.model.TestFile
@@ -53,13 +53,13 @@ public abstract class BackportedJvmBlackBoxCodegenTestBase(
                     ::FirCfgDumpHandler,
                     ::FirResolvedTypesVerifier,
                     ::FirScopeDumpHandler,
-                    ::FirDiagnosticsHandler,
+                    ::BackportedFirDiagnosticsHandler,
                 )
             }
 
             configureIrHandlersStep {
                 useHandlers(
-                    ::IrDiagnosticsHandler,
+                    ::BackportedIrDiagnosticsHandler,
                     ::IrConstCheckerHandler,
                 )
             }

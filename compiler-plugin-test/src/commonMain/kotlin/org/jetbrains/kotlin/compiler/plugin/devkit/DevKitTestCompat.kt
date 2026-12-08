@@ -1,6 +1,21 @@
 package org.jetbrains.kotlin.compiler.plugin.devkit
 
+import com.intellij.openapi.util.TextRange
+import org.jetbrains.kotlin.KtSourceElement
+import org.jetbrains.kotlin.KtSourceElementKind
+import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
+import org.jetbrains.kotlin.compiler.plugin.devkit.handlers.DebugDiagnosticConsumer
+import org.jetbrains.kotlin.diagnostics.KtDiagnostic
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory0
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory1
+import org.jetbrains.kotlin.diagnostics.PositioningStrategyKind
+import org.jetbrains.kotlin.diagnostics.Severity
+import org.jetbrains.kotlin.diagnostics.impl.BaseDiagnosticsCollector
+import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirFile
+import org.jetbrains.kotlin.fir.diagnostics.ConeDiagnostic
+import org.jetbrains.kotlin.fir.expressions.FirTypeOperatorCall
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.name.ClassId
@@ -16,6 +31,8 @@ import org.jetbrains.kotlin.test.directives.model.StringDirective
 import org.jetbrains.kotlin.test.frontend.fir.FirOutputArtifact
 import org.jetbrains.kotlin.test.frontend.fir.FirOutputPartForDependsOnModule
 import org.jetbrains.kotlin.test.frontend.fir.handlers.FirAnalysisHandler
+import org.jetbrains.kotlin.test.frontend.fir.handlers.FirDiagnosticCodeMetaInfo
+import org.jetbrains.kotlin.test.frontend.fir.handlers.KmpCompilationMode
 import org.jetbrains.kotlin.test.model.AfterAnalysisChecker
 import org.jetbrains.kotlin.test.model.BackendInputHandler
 import org.jetbrains.kotlin.test.model.ServicesAndDirectivesContainer
@@ -203,6 +220,13 @@ public expect val IrBackendInput.irBuiltInsCompat: IrBuiltIns
 
 public expect fun IrBackendInput.findClassCompat(classId: ClassId): IrClassSymbol?
 
+// BaseDiagnosticsCollector keyed its collected diagnostics by file path, by KtSourceFile in the
+// 2.3.21 line and from 2.4.0-Beta2 on. A miss must stay null: TestFile.findByPath retries the
+// canonical file path only when its finder returns null.
+internal expect fun BaseDiagnosticsCollector.diagnosticsForFileCompat(
+    path: String?,
+): List<KtDiagnostic>?
+
 public expect val DISABLE_FIR_DUMP_HANDLER: SimpleDirective
 public expect val DisableFirDumpHandlerContainer: SimpleDirectivesContainer
 
@@ -225,3 +249,71 @@ public expect val DISABLE_GENERATED_FIR_TAGS: SimpleDirective
 public expect val DisableGeneratedFirTagsContainer: SimpleDirectivesContainer
 
 public expect val FirOutputArtifact.mainFirFilesByTestFileCompat: Map<TestFile, FirFile>
+
+public expect fun KtDiagnostic.textRangesCompat(): List<TextRange>
+
+public expect fun KtDiagnostic.renderMessageCompat(): String
+
+public expect fun renderCallableOwnerCompat(callable: FirCallableDeclaration): String
+
+public expect fun createSimpleDiagnosticCompat(
+    sourceElement: KtSourceElement,
+    factory: KtDiagnosticFactory0,
+): KtDiagnostic
+
+public expect fun createDiagnosticWithParameters1Compat(
+    positionedElement: KtSourceElement,
+    argument: String,
+    factory: KtDiagnosticFactory1<String>,
+): KtDiagnostic
+
+public expect val KtDiagnosticFactory0.defaultPositioningStrategyKindCompat: PositioningStrategyKind
+
+public expect val KtDiagnosticFactory1<*>.defaultPositioningStrategyKindCompat:
+    PositioningStrategyKind
+
+public expect fun List<ConeDiagnostic>.hasCsrMightBeUsedCompat(): Boolean
+
+public expect fun List<ConeDiagnostic>.hasCsrInsteadOfImportCompat(): Boolean
+
+// FirTypeOperatorCall.nonFatalDiagnostics exists only from the 2.4.20 line; before it, upstream
+// handlers have no FirTypeOperatorCall CSR branch at all.
+internal expect fun FirTypeOperatorCall.typeOperatorCallNonFatalDiagnosticsCompat():
+    List<ConeDiagnostic>
+
+public expect val allowedKindsForDebugInfoCompat: Set<KtSourceElementKind>
+
+public expect fun KtSourceElementKind.isExtraDebugInfoKindCompat(): Boolean
+
+public expect fun KtSourceElement.parentAsSourceElementCompat(session: FirSession): KtSourceElement?
+
+public expect fun KtSourceElement.operatorSignIfBinaryCompat(session: FirSession): KtSourceElement?
+
+public expect fun KtSourceElement.isLambdaArgumentOrBlockCompat(): Boolean
+
+public expect fun KtSourceElement.isQualifiedAccessExpressionCompat(): Boolean
+
+public expect fun KtSourceElement.findSelectorOfQualifiedExpressionCompat(
+    session: FirSession,
+): KtSourceElement
+
+public expect val additionalAfterAnalysisCheckersCompat: List<Constructor<AfterAnalysisChecker>>
+
+public expect fun Severity.toCompilerMessageSeverityCompat(): CompilerMessageSeverity
+
+/**
+ * `FirDiagnosticsDirectives.RENDER_DIAGNOSTICS_MESSAGES` below 2.3.20 and
+ * `FirDiagnosticsDirectives.RENDER_DIAGNOSTIC_ARGUMENTS` from 2.3.20 on.
+ */
+public expect val forceRenderArgumentsDirectiveCompat: SimpleDirective
+
+internal expect fun createDebugDiagnosticConsumerCompat(
+    firFile: FirFile,
+    result: MutableList<KtDiagnostic>,
+    diagnosedRangesToDiagnosticNames: Map<IntRange, Set<String>>,
+): DebugDiagnosticConsumer
+
+public expect fun FirDiagnosticCodeMetaInfo.addKmpCompilationTagsCompat(
+    module: TestModule,
+    kmpCompilationMode: KmpCompilationMode?,
+)

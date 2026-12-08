@@ -566,9 +566,13 @@ The directives of [
   `.fir.txt` becomes `.fir.patch`.
 
 The DevKit dump handlers, [
-`BackportedFirDumpHandler`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/handlers/BackportedFirDumpHandler.kt)
-and [
+`BackportedFirDumpHandler`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/handlers/BackportedFirDumpHandler.kt),
+[
 `BackportedIrTextDumpHandler`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/handlers/BackportedIrTextDumpHandler.kt),
+[
+`BackportedFirDiagnosticsHandler`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/handlers/BackportedFirDiagnosticsHandler.kt),
+and [
+`BackportedIrDiagnosticsHandler`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/handlers/BackportedIrDiagnosticsHandler.kt),
 check their dumps with
 [
 `assertEqualsToDump`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/TestDumpDirectives.kt).
