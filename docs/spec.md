@@ -355,6 +355,8 @@ commas or whitespace. A boolean property counts as true only when its value is e
       `Kotlin-Compiler-Plugin-Since-Build` and `Kotlin-Compiler-Plugin-Until-Build`.
     - The DevKit generates the [entry point classes](#entry-point) into a separate `entry-point` compilation of the
       surrogate target.
+    - The jar task writes the [packed form](#the-packed-form) of the jar. The Gradle property
+      `kotlin.compiler.plugin.devkit.packJar=false` turns the packed form off.
 - Generates tests into [
   `generatedTestsDir`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCompilerPlugin.kt),
   default `build/test-gen`:
@@ -786,6 +788,39 @@ when the jar has none:
 5. Add `META-INF/kotlin/plugin/<classloader-id>/versions/<version>`.
 6. Add the jar root.
 
+### The packed form
+
+In a packed jar, one stored entry replaces every file below `META-INF/kotlin/plugin`. This entry is the payload,
+`META-INF/kotlin/plugin/<classloader-id>/packed.lzma`. The layout of [the multi-release jar](#the-multi-release-jar)
+then describes the files in the payload, not the entries of the jar. The manifest, the `META-INF/services` files, and
+the generated [entry point](#entry-point) classes stay plain entries.
+
+[`PackedJar`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/PackedJar.kt) rewrites the jar in
+a `doLast` action of the jar task of the surrogate target:
+
+- A jar is packed only when it has exactly one directory below `META-INF/kotlin/plugin`.
+- If the jar embeds a packed dependency, `PackedJar` first replaces the payload of the dependency with its files. So
+  the payload of the jar never holds another payload. This step also runs when `packJar` is `false`.
+
+The payload is one stream of the `.lzma` format that records its uncompressed size. The uncompressed data has these
+parts, in the encoding of `java.io.DataOutputStream`:
+
+1. The `int` `0x444B5031`. A change of the format changes this value.
+2. The `int` count of blobs, then the `int` size of each blob. A blob is one distinct file content, so files with equal
+   content share a blob.
+3. The `int` count of files, then for each file its path in the jar (`writeUTF`) and the `int` index of its blob.
+4. The blobs.
+
+`PackedJar` orders the files by version, newest first, then by path. This order puts the variants of one class near
+each other. The LZMA dictionary is as large as the uncompressed data, so the encoder can refer to any earlier blob.
+
+The format has two readers. Change it in both:
+
+- `PackedJar`, for Gradle. It uses XZ for Java.
+- [`DevKitPackedReader.template.kt`](../plugins/src/main/resources/META-INF/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitPackedReader.template.kt),
+  for the compiler. The DevKit generates it next to `DevKitEntryPoint.kt`. It has its own LZMA decoder, because the
+  DevKit classes that load the plugin are in the payload too.
+
 ### In Gradle: artifact transform
 
 [
@@ -813,13 +848,15 @@ Two more cases get the original artifacts:
 
 The transform:
 
-1. Runs the `addOverlayAndDependencies` function with no ID, so it uses the only directory under
+1. If the artifact is a [packed](#the-packed-form) jar, writes its plain form to a temporary jar, and works on that
+   jar.
+2. Runs the `addOverlayAndDependencies` function with no ID, so it uses the only directory under
    `META-INF/kotlin/plugin`.
-2. Returns the artifact unchanged if the function returns no version. So the transform changes only multi-version jars,
+3. Returns the artifact unchanged if the function returns no version. So the transform changes only multi-version jars,
    and every other dependency passes through.
-3. Copies the classpath roots into one artifact, in classpath order, ignoring `META-INF/kotlin/plugin`. If two roots
+4. Copies the classpath roots into one artifact, in classpath order, ignoring `META-INF/kotlin/plugin`. If two roots
    have a file with the same path, the first root wins, as in a class loader.
-4. Names the output `<input name>-mv-<version>`, where `<version>` is the resolved version.
+5. Names the output `<input name>-mv-<version>`, where `<version>` is the resolved version.
 
 The `apiElements`, `runtimeElements`, and `sourcesElements` variants of the non-surrogate targets (and their
 `*Published` variants) have the extra attribute `org.jetbrains.kotlin.compiler.version.fake` ([
@@ -845,10 +882,12 @@ maps each dependency:
 
 ### In the compiler: plugin loading
 
-For a `compiler-plugin`, the `generateEntryPointSource` task generates the file
-`<generatedClassesPackage>/DevKitEntryPoint.kt` in the `entryPoint` compilation of the surrogate target, from
+For a `compiler-plugin`, the `generateEntryPointSource` task generates the files
+`<generatedClassesPackage>/DevKitEntryPoint.kt` and `<generatedClassesPackage>/DevKitPackedReader.kt` in the
+`entryPoint` compilation of the surrogate target, from
 [
-`DevKitEntryPoint.template.kt`](../plugins/src/main/resources/META-INF/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitEntryPoint.template.kt).
+`DevKitEntryPoint.template.kt`](../plugins/src/main/resources/META-INF/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitEntryPoint.template.kt)
+and `DevKitPackedReader.template.kt`.
 
 [
 `generateServices`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCompilerPlugin.kt)
@@ -877,6 +916,19 @@ On the first call to `registerExtensions`, `processOption`, or `pluginOptions`, 
    then exchange the same classes through `CompilerConfiguration`.
 8. The DevKit class loads the `componentRegistrar` or `commandLineProcessor` class from that class loader, makes an
    instance, and calls it with reflection.
+
+For a [packed](#the-packed-form) jar, these steps differ:
+
+- `DevKitEntryPoint` decodes the payload on the first load, and passes the files to the DevKit class. It holds them
+  with a `SoftReference`, because each class loader copies the files that it needs.
+- In step 1, the class loader of `DevKitEntryPoint` reads the classes and resources from the files of the payload.
+- In steps 3 to 6, `resolve` doesn't read the URLs. It calls [
+  `VersionResolution.resolvePacked`](../version-resolution/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/VersionResolution.kt)
+  on the files of the payload. `resolvePacked` selects the version and the dependencies like
+  `addOverlayAndDependencies`, and returns the files of the classpath. `resolve` makes a class loader that defines the
+  classes from these files in memory.
+- A resource of either class loader has a URL with the protocol `devkit-packed`. Only that URL object can open the
+  resource. A URL that code builds from its text has no handler.
 
 The current version:
 

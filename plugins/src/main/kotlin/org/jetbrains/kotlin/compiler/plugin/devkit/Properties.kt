@@ -71,6 +71,12 @@ public const val PLUGIN_ID_PROPERTY: String = "kotlin.compiler.plugin.devkit.plu
 public const val GENERATED_CLASSES_PACKAGE_PROPERTY: String =
     "kotlin.compiler.plugin.devkit.generatedClassesPackage"
 
+/**
+ * Gradle property that turns off the packed form of the published jar when it is `false`. A packed
+ * jar holds the classes of all versions in one compressed payload. Default is `true`.
+ */
+public const val PACK_JAR_PROPERTY: String = "kotlin.compiler.plugin.devkit.packJar"
+
 /** Gradle property holding the path of the compiler-plugin project a Gradle plugin applies. */
 public const val COMPILER_PLUGIN_PROPERTY: String = "kotlin.compiler.plugin.devkit.compilerPlugin"
 

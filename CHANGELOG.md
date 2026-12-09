@@ -16,6 +16,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Backported `FirTypeRef.toRegularClassSymbol`
 
+### Changed
+
+- The jar of a compiler plugin or a compiler library is packed: one compressed entry holds the classes of all
+  versions. For example, the jar of the template plugin with 44 versions is 136 KB, not 7.2 MB. To publish the
+  plain jar, set the Gradle property `kotlin.compiler.plugin.devkit.packJar=false`.
+- A build that depends on a packed compiler library needs this DevKit version or a later one.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added

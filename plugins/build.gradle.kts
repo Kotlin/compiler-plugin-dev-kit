@@ -32,11 +32,26 @@ dependencies {
     implementation(libs.animal.sniffer)
     implementation(libs.testkit.plugin)
     api("$group:version-resolution:$version")
+    implementation(libs.xz)
 
     testImplementation(kotlin("test"))
 
     functionalTestImplementation(kotlin("test-junit"))
 }
+
+// A consumer build compiles the payload reader from this template. This copy makes the reader
+// testable here.
+val generateTestPackedReader by
+    tasks.registering(Copy::class) {
+        from("src/main/resources/META-INF/org/jetbrains/kotlin/compiler/plugin/devkit") {
+            include("DevKitPackedReader.template.kt")
+            rename { "DevKitPackedReader.kt" }
+            filter { it.replace("__PACKAGE__", "org.jetbrains.kotlin.compiler.plugin.devkit") }
+        }
+        into(layout.buildDirectory.dir("generated/test-packed-reader"))
+    }
+
+kotlin.sourceSets.test { kotlin.srcDir(generateTestPackedReader) }
 
 gradleTestKitSupport {
     withSupportLibrary()

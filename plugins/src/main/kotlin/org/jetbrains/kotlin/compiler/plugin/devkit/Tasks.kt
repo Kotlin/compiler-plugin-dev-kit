@@ -111,8 +111,9 @@ internal abstract class GenerateServices : DefaultTask() {
 
 @CacheableTask
 internal abstract class GenerateEntryPointSource : DefaultTask() {
-    private val templateName =
-        "META-INF/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitEntryPoint.template.kt"
+    private val templateDir = "META-INF/org/jetbrains/kotlin/compiler/plugin/devkit"
+
+    private val templates = listOf("DevKitEntryPoint", "DevKitPackedReader")
 
     @get:Input abstract val packageName: Property<String>
 
@@ -128,22 +129,25 @@ internal abstract class GenerateEntryPointSource : DefaultTask() {
 
     @TaskAction
     fun generate() {
-        val template =
-            javaClass.classLoader.getResourceAsStream(templateName)?.reader()?.use {
-                it.readText()
-            } ?: error("Missing resource $templateName")
         val sourceDir = outputDir.get().asFile.resolve(packageName.get().replace('.', '/'))
         sourceDir.mkdirs()
-        sourceDir
-            .resolve("DevKitEntryPoint.kt")
-            .writeText(
-                template
-                    .replace("__PACKAGE__", packageName.get())
-                    .replace("__PLUGIN_ID__", pluginId.get())
-                    .replace("__CLASS_LOADER_ID__", classLoaderId.get())
-                    .replace("__REGISTRAR_CLASS__", registrarClass.get())
-                    .replace("__PROCESSOR_CLASS__", processorClass.get()),
-            )
+        for (name in templates) {
+            val templateName = "$templateDir/$name.template.kt"
+            val template =
+                javaClass.classLoader.getResourceAsStream(templateName)?.reader()?.use {
+                    it.readText()
+                } ?: error("Missing resource $templateName")
+            sourceDir
+                .resolve("$name.kt")
+                .writeText(
+                    template
+                        .replace("__PACKAGE__", packageName.get())
+                        .replace("__PLUGIN_ID__", pluginId.get())
+                        .replace("__CLASS_LOADER_ID__", classLoaderId.get())
+                        .replace("__REGISTRAR_CLASS__", registrarClass.get())
+                        .replace("__PROCESSOR_CLASS__", processorClass.get()),
+                )
+        }
     }
 }
 

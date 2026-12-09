@@ -25,6 +25,9 @@ public object VersionResolution {
     public const val DEPENDENCIES_PATH: String = "dependencies"
     public const val ENTRY_POINT_PATH: String = "entryPoint"
 
+    /** The name of the packed payload, in the plugin directory of a packed jar. */
+    public const val PACKED_PAYLOAD_NAME: String = "packed.lzma"
+
     /**
      * Pick the highest compatible version.
      *
@@ -179,6 +182,83 @@ public object VersionResolution {
             versionsDir.listDirectoryEntries().map { KotlinToolingVersion(it.name) },
         )
     }
+
+    /**
+     * Does the work of [addOverlayAndDependencies] for a packed jar.
+     *
+     * @param entries the decoded payload of the jar: jar path to content.
+     * @return the files of the resolved classpath, by their path in a classpath root. The first
+     *   root that has a path wins. Null when the payload has no version to select.
+     */
+    public fun resolvePacked(
+        entries: Map<String, ByteArray>,
+        id: String,
+        currentVersion: KotlinToolingVersion,
+    ): Map<String, ByteArray>? {
+        val roots = mutableListOf<String>()
+        roots.addPackedOverlayAndDependencies(entries, "", id, currentVersion) ?: return null
+        val classpath = HashMap<String, ByteArray>()
+        for (root in roots) {
+            for ((path, content) in entries) {
+                if (!path.startsWith(root)) continue
+                val name = path.substring(root.length)
+                if (!name.startsWith("$PLUGIN_PATH/")) classpath.putIfAbsent(name, content)
+            }
+        }
+        return classpath
+    }
+
+    private fun MutableList<String>.addPackedOverlayAndDependencies(
+        entries: Map<String, ByteArray>,
+        root: String,
+        id: String?,
+        currentVersion: KotlinToolingVersion,
+    ): KotlinToolingVersion? {
+        val pluginDir = "$root$PLUGIN_PATH/"
+        val resolvedId = id ?: entries.directoriesIn(pluginDir).singleOrNull()
+        val version = resolvedId?.let { findPackedVersion(entries, root, it, currentVersion) }
+        if (version == null) {
+            if (id == null) add(root)
+            return null
+        }
+        val dependenciesDir = "$pluginDir$resolvedId/$DEPENDENCIES_PATH/"
+        for (dependency in entries.directoriesIn(dependenciesDir)) {
+            addPackedOverlayAndDependencies(
+                entries,
+                "$dependenciesDir$dependency/",
+                null,
+                currentVersion,
+            )
+        }
+        add("$pluginDir$resolvedId/$VERSIONS_PATH/$version/")
+        // The payload of the jar holds nothing outside the plugin directory.
+        if (root.isNotEmpty()) add(root)
+        return version
+    }
+
+    private fun findPackedVersion(
+        entries: Map<String, ByteArray>,
+        root: String,
+        id: String,
+        version: KotlinToolingVersion,
+    ): KotlinToolingVersion? {
+        // Only a multi-release jar has a payload, and its manifest is a plain entry of the jar.
+        if (root.isNotEmpty()) {
+            val manifest =
+                entries["${root}META-INF/MANIFEST.MF"]?.inputStream()?.use(::Manifest)
+                    ?: return null
+            if (manifest.mainAttributes.getValue("Kotlin-Compiler-Plugin-Multi-Release") != "true")
+                return null
+        }
+        val versions = entries.directoriesIn("$root$PLUGIN_PATH/$id/$VERSIONS_PATH/")
+        return resolveVersion(version, versions.map(::KotlinToolingVersion))
+    }
+
+    private fun Map<String, ByteArray>.directoriesIn(directory: String): Set<String> =
+        keys.mapNotNullTo(sortedSetOf()) { path ->
+            val end = if (path.startsWith(directory)) path.indexOf('/', directory.length) else -1
+            if (end < 0) null else path.substring(directory.length, end)
+        }
 
     public inline fun Path.openDirectory(block: (Path) -> Unit): Boolean =
         when {

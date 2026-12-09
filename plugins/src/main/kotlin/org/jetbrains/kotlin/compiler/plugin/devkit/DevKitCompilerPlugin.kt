@@ -849,6 +849,11 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
                 }
             }
         }
+        val packJar = gradleProperty(PACK_JAR_PROPERTY).map { it != "false" }.orElse(true)
+        mainJar {
+            inputs.property("devkitPackJar", packJar)
+            doLast(PackJarAction(packJar))
+        }
         testAgainst.configureEach {
             writeMultiVersionSourceSets {
                 sourceSets.put(
