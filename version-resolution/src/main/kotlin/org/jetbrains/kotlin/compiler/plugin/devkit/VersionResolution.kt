@@ -25,6 +25,17 @@ public object VersionResolution {
     public const val DEPENDENCIES_PATH: String = "dependencies"
     public const val ENTRY_POINT_PATH: String = "entryPoint"
 
+    /** The name of the index of a deduplicated jar, in the plugin directory. */
+    public const val INDEX_NAME: String = "index"
+
+    /**
+     * The directory of the distinct file contents of a deduplicated jar, in the plugin directory.
+     */
+    public const val BLOBS_PATH: String = "blobs"
+
+    /** The first line of the index. A change of the index format changes this value. */
+    public const val INDEX_FORMAT: String = "devkit-index-1"
+
     /**
      * Pick the highest compatible version.
      *
@@ -179,6 +190,108 @@ public object VersionResolution {
             versionsDir.listDirectoryEntries().map { KotlinToolingVersion(it.name) },
         )
     }
+
+    /**
+     * Reads the index of a deduplicated jar.
+     *
+     * @return the path of the blob of each file, by the path of the file. Both are paths in the
+     *   jar.
+     */
+    public fun readIndex(id: String, index: String): Map<String, String> {
+        val lines = index.lineSequence().iterator()
+        check(lines.next() == INDEX_FORMAT) { "Unknown format of the index of plugin '$id'." }
+        val pluginDir = "$PLUGIN_PATH/$id/"
+        val files = LinkedHashMap<String, String>()
+        for (line in lines) {
+            if (line.isEmpty()) continue
+            val separator = line.indexOf('\t')
+            files[pluginDir + line.substring(separator + 1)] =
+                "$pluginDir$BLOBS_PATH/${line.substring(0, separator)}"
+        }
+        return files
+    }
+
+    /**
+     * Does the work of [addOverlayAndDependencies] for a deduplicated jar.
+     *
+     * @param files the blob of each file of the jar, by the path of the file in the jar.
+     * @param read gives the content of a blob.
+     * @return the blobs of the resolved classpath, by the path of the file in a classpath root. The
+     *   first root that has a path wins. Null when the jar has no version to select.
+     */
+    public fun <T : Any> resolveDeduplicated(
+        files: Map<String, T>,
+        id: String,
+        currentVersion: KotlinToolingVersion,
+        read: (T) -> ByteArray,
+    ): Map<String, T>? {
+        val roots = mutableListOf<String>()
+        roots.addIndexedOverlayAndDependencies(files, "", id, currentVersion, read) ?: return null
+        val classpath = HashMap<String, T>()
+        for (root in roots) {
+            for ((path, blob) in files) {
+                if (!path.startsWith(root)) continue
+                val name = path.substring(root.length)
+                if (!name.startsWith("$PLUGIN_PATH/")) classpath.putIfAbsent(name, blob)
+            }
+        }
+        return classpath
+    }
+
+    private fun <T : Any> MutableList<String>.addIndexedOverlayAndDependencies(
+        files: Map<String, T>,
+        root: String,
+        id: String?,
+        currentVersion: KotlinToolingVersion,
+        read: (T) -> ByteArray,
+    ): KotlinToolingVersion? {
+        val pluginDir = "$root$PLUGIN_PATH/"
+        val resolvedId = id ?: files.directoriesIn(pluginDir).singleOrNull()
+        val version = resolvedId?.let { findIndexedVersion(files, root, it, currentVersion, read) }
+        if (version == null) {
+            if (id == null) add(root)
+            return null
+        }
+        val dependenciesDir = "$pluginDir$resolvedId/$DEPENDENCIES_PATH/"
+        for (dependency in files.directoriesIn(dependenciesDir)) {
+            addIndexedOverlayAndDependencies(
+                files,
+                "$dependenciesDir$dependency/",
+                null,
+                currentVersion,
+                read,
+            )
+        }
+        add("$pluginDir$resolvedId/$VERSIONS_PATH/$version/")
+        // The index of the jar holds nothing outside the plugin directory.
+        if (root.isNotEmpty()) add(root)
+        return version
+    }
+
+    private fun <T : Any> findIndexedVersion(
+        files: Map<String, T>,
+        root: String,
+        id: String,
+        version: KotlinToolingVersion,
+        read: (T) -> ByteArray,
+    ): KotlinToolingVersion? {
+        // Only a multi-release jar has an index, and its manifest is a plain entry of the jar.
+        if (root.isNotEmpty()) {
+            val manifest =
+                files["${root}META-INF/MANIFEST.MF"]?.let(read)?.inputStream()?.use(::Manifest)
+                    ?: return null
+            if (manifest.mainAttributes.getValue("Kotlin-Compiler-Plugin-Multi-Release") != "true")
+                return null
+        }
+        val versions = files.directoriesIn("$root$PLUGIN_PATH/$id/$VERSIONS_PATH/")
+        return resolveVersion(version, versions.map(::KotlinToolingVersion))
+    }
+
+    private fun Map<String, *>.directoriesIn(directory: String): Set<String> =
+        keys.mapNotNullTo(sortedSetOf()) { path ->
+            val end = if (path.startsWith(directory)) path.indexOf('/', directory.length) else -1
+            if (end < 0) null else path.substring(directory.length, end)
+        }
 
     public inline fun Path.openDirectory(block: (Path) -> Unit): Boolean =
         when {

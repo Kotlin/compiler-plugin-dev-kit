@@ -849,6 +849,12 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
                 }
             }
         }
+        val deduplicate =
+            gradleProperty(DEDUPLICATE_JAR_PROPERTY).map { it != "false" }.orElse(true)
+        mainJar {
+            inputs.property("devkitDeduplicateJar", deduplicate)
+            doLast(DeduplicateJarAction(deduplicate))
+        }
         testAgainst.configureEach {
             writeMultiVersionSourceSets {
                 sourceSets.put(

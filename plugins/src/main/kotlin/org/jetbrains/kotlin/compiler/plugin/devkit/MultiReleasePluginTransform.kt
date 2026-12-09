@@ -4,6 +4,7 @@ import java.nio.file.FileSystems.newFileSystem
 import java.nio.file.Path
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.copyToRecursively
+import kotlin.io.path.deleteIfExists
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
 import kotlin.io.path.name
@@ -35,32 +36,50 @@ public abstract class MultiReleasePluginTransform :
 
     override fun transform(outputs: TransformOutputs) {
         val input = inputArtifact.get().asFile.toPath()
-        run default@{
-            val currentVersion =
-                parameters.kotlinVersion
-                    .get()
-                    .let(::KotlinToolingVersion)
-                    .let(CompilerVersionAliases::map)
-            input.openDirectory { inputRoot ->
-                val version: KotlinToolingVersion
-                val paths = buildList {
-                    version =
-                        addOverlayAndDependencies(null, inputRoot, currentVersion) ?: return@default
-                }
-                return if (input.isDirectory())
-                    outputs.dir(input.name + "-mv-$version").toPath().copyFrom(paths)
-                else {
-                    val output =
-                        outputs.file(input.name.removeSuffix(".jar") + "-mv-$version.jar").toPath()
-                    newFileSystem(output, mapOf("create" to true)).use {
-                        it.rootDirectories.single().copyFrom(paths)
-                    }
-                }
-            }
+        val expanded = DeduplicatedJar.expandToTemporaryJar(input)
+        try {
+            if (transformMultiVersion(input, expanded ?: input, outputs)) return
+        } finally {
+            expanded?.deleteIfExists()
         }
         // Default: pass through original artifact
         if (input.isDirectory()) outputs.dir(inputArtifact)
         else if (input.exists()) outputs.file(inputArtifact)
+    }
+
+    /**
+     * @param input gives the name of the output.
+     * @param source holds the files of [input] as plain entries.
+     * @return false when [source] has no version to select.
+     */
+    private fun transformMultiVersion(
+        input: Path,
+        source: Path,
+        outputs: TransformOutputs,
+    ): Boolean {
+        val currentVersion =
+            parameters.kotlinVersion
+                .get()
+                .let(::KotlinToolingVersion)
+                .let(CompilerVersionAliases::map)
+        source.openDirectory { sourceRoot ->
+            val version: KotlinToolingVersion
+            val paths = buildList {
+                version =
+                    addOverlayAndDependencies(null, sourceRoot, currentVersion) ?: return false
+            }
+            if (input.isDirectory())
+                outputs.dir(input.name + "-mv-$version").toPath().copyFrom(paths)
+            else {
+                val output =
+                    outputs.file(input.name.removeSuffix(".jar") + "-mv-$version.jar").toPath()
+                newFileSystem(output, mapOf("create" to true)).use {
+                    it.rootDirectories.single().copyFrom(paths)
+                }
+            }
+            return true
+        }
+        return false
     }
 
     @OptIn(ExperimentalPathApi::class)

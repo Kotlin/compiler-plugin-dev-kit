@@ -71,6 +71,12 @@ public const val PLUGIN_ID_PROPERTY: String = "kotlin.compiler.plugin.devkit.plu
 public const val GENERATED_CLASSES_PACKAGE_PROPERTY: String =
     "kotlin.compiler.plugin.devkit.generatedClassesPackage"
 
+/**
+ * Gradle property that turns off the deduplicated form of the published jar when it is `false`. A
+ * deduplicated jar holds a file that many versions share only one time. Default is `true`.
+ */
+public const val DEDUPLICATE_JAR_PROPERTY: String = "kotlin.compiler.plugin.devkit.deduplicateJar"
+
 /** Gradle property holding the path of the compiler-plugin project a Gradle plugin applies. */
 public const val COMPILER_PLUGIN_PROPERTY: String = "kotlin.compiler.plugin.devkit.compilerPlugin"
 

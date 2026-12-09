@@ -355,6 +355,8 @@ commas or whitespace. A boolean property counts as true only when its value is e
       `Kotlin-Compiler-Plugin-Since-Build` and `Kotlin-Compiler-Plugin-Until-Build`.
     - The DevKit generates the [entry point classes](#entry-point) into a separate `entry-point` compilation of the
       surrogate target.
+    - The jar task writes the [deduplicated form](#the-deduplicated-form) of the jar. The Gradle property
+      `kotlin.compiler.plugin.devkit.deduplicateJar=false` turns the deduplicated form off.
 - Generates tests into [
   `generatedTestsDir`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCompilerPlugin.kt),
   default `build/test-gen`:
@@ -786,6 +788,28 @@ when the jar has none:
 5. Add `META-INF/kotlin/plugin/<classloader-id>/versions/<version>`.
 6. Add the jar root.
 
+### The deduplicated form
+
+Most files of a multi-release jar have the same content in many versions. In a deduplicated jar, the plugin directory
+`META-INF/kotlin/plugin/<classloader-id>` holds each distinct file content one time:
+
+- `blobs/<n>` is one distinct file content, a blob. `<n>` is a number from 0.
+- `index` gives the blob of each file. Its first line is `devkit-index-1`, and a change of the format changes that
+  line. Each other line is `<n>`, a tab, and the path of the file in the plugin directory.
+- `entryPoint` stays as plain files, because the [entry point](#entry-point) classes read it before any DevKit class
+  runs.
+
+The layout of [the multi-release jar](#the-multi-release-jar) then describes the paths in the index, not the entries of
+the jar. Everything outside the plugin directory stays as it is.
+
+[`DeduplicatedJar`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DeduplicatedJar.kt) rewrites
+the jar in a `doLast` action of the jar task of the surrogate target:
+
+- A jar is deduplicated only when it has exactly one directory below `META-INF/kotlin/plugin`.
+- If the jar embeds a deduplicated dependency, `DeduplicatedJar` first replaces the index and the blobs of the
+  dependency with its files. So a jar has one index, and a file that the jar and a dependency share has one blob. This
+  step also runs when `deduplicateJar` is `false`.
+
 ### In Gradle: artifact transform
 
 [
@@ -813,13 +837,15 @@ Two more cases get the original artifacts:
 
 The transform:
 
-1. Runs the `addOverlayAndDependencies` function with no ID, so it uses the only directory under
+1. If the artifact is a [deduplicated](#the-deduplicated-form) jar, writes its plain form to a temporary jar, and works
+   on that jar.
+2. Runs the `addOverlayAndDependencies` function with no ID, so it uses the only directory under
    `META-INF/kotlin/plugin`.
-2. Returns the artifact unchanged if the function returns no version. So the transform changes only multi-version jars,
+3. Returns the artifact unchanged if the function returns no version. So the transform changes only multi-version jars,
    and every other dependency passes through.
-3. Copies the classpath roots into one artifact, in classpath order, ignoring `META-INF/kotlin/plugin`. If two roots
+4. Copies the classpath roots into one artifact, in classpath order, ignoring `META-INF/kotlin/plugin`. If two roots
    have a file with the same path, the first root wins, as in a class loader.
-4. Names the output `<input name>-mv-<version>`, where `<version>` is the resolved version.
+5. Names the output `<input name>-mv-<version>`, where `<version>` is the resolved version.
 
 The `apiElements`, `runtimeElements`, and `sourcesElements` variants of the non-surrogate targets (and their
 `*Published` variants) have the extra attribute `org.jetbrains.kotlin.compiler.version.fake` ([
@@ -877,6 +903,17 @@ On the first call to `registerExtensions`, `processOption`, or `pluginOptions`, 
    then exchange the same classes through `CompilerConfiguration`.
 8. The DevKit class loads the `componentRegistrar` or `commandLineProcessor` class from that class loader, makes an
    instance, and calls it with reflection.
+
+For a [deduplicated](#the-deduplicated-form) jar, steps 3 to 6 differ:
+
+- `resolve` doesn't read the URLs. It reads the index as a resource of the class loader of the entry point.
+- `resolve` calls [
+  `VersionResolution.resolveDeduplicated`](../version-resolution/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/VersionResolution.kt)
+  on the index. `resolveDeduplicated` selects the version and the dependencies like `addOverlayAndDependencies`, and
+  returns the blob of each file of the classpath.
+- `resolve` makes a class loader that isn't a `URLClassLoader`. When the plugin first needs a class or a resource, this
+  class loader reads the blob as a resource of the class loader of the entry point. The URL of a resource is the
+  `jar:` URL of its blob, so the URL doesn't end with the name of the resource.
 
 The current version:
 

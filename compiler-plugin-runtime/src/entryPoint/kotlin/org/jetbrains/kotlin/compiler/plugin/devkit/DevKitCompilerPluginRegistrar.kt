@@ -23,7 +23,7 @@ public class DevKitCompilerPluginRegistrar(
         { storage: ExtensionStorage, configuration: CompilerConfiguration ->
             method.invoke(registrar, storage, configuration)
             storage.registerDisposable {
-                loader.close()
+                (loader as? AutoCloseable)?.close()
             }
         }
     }
