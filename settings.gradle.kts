@@ -1,7 +1,9 @@
 pluginManagement {
     includeBuild("build-logic")
     includeBuild("plugins")
+    includeBuild("separate-comp-proto")
     repositories {
+        maven("https://redirector.kotlinlang.org/maven/bootstrap")
         gradlePluginPortal()
         mavenCentral()
     }
@@ -14,6 +16,7 @@ plugins {
 
 dependencyResolutionManagement {
     includeBuild("version-resolution")
+    includeBuild("separate-comp-proto")
     versionCatalogs {
         // Gradle already imported this one from the conventional `gradle/libs.versions.toml`, so
         // there is no `from` here - a second one is an error.
@@ -27,6 +30,7 @@ dependencyResolutionManagement {
     repositories {
         mavenCentral()
         maven("https://repo.gradle.org/gradle/libs-releases/")
+        maven("https://redirector.kotlinlang.org/maven/bootstrap")
     }
 }
 

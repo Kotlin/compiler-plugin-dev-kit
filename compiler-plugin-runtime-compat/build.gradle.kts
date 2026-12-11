@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 plugins {
     kotlin("multiplatform")
     pluginDevKit("compiler-library")
+    id("org.jetbrains.kotlin.compiler.plugin.devkit.separate-compilation-proto")
     id("devkit.publishing")
     alias(libs.plugins.tapmoc)
 }

@@ -3,6 +3,7 @@ pluginManagement {
     repositories {
         gradlePluginPortal()
         mavenCentral()
+        maven("https://redirector.kotlinlang.org/maven/bootstrap")
     }
 }
 
@@ -21,6 +22,7 @@ dependencyResolutionManagement {
         gradlePluginPortal()
         mavenCentral()
         maven("https://repo.gradle.org/gradle/libs-releases/")
+        maven("https://redirector.kotlinlang.org/maven/bootstrap")
     }
 }
 

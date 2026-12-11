@@ -3,7 +3,7 @@
 devkit-group = "org.jetbrains.kotlin.compiler.plugin.devkit"
 devkit-version = "0.2.1-SNAPSHOT"
 # https://github.com/JetBrains/kotlin
-kotlin = "2.4.10"
+kotlin = "2.5.20-dev-6103"
 animal-sniffer = "2.0.1"
 buildconfig = "6.0.10"
 gradle = "9.2.0"
