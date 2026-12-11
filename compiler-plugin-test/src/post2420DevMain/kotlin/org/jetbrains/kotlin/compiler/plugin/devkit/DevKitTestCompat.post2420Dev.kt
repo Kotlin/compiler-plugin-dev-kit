@@ -1,5 +1,7 @@
 package org.jetbrains.kotlin.compiler.plugin.devkit
 
+import org.jetbrains.kotlin.fir.diagnostics.ConeDiagnostic
+import org.jetbrains.kotlin.fir.expressions.FirTypeOperatorCall
 import org.jetbrains.kotlin.test.Constructor
 import org.jetbrains.kotlin.test.FirParser
 import org.jetbrains.kotlin.test.builders.RegisteredDirectivesBuilder
@@ -62,3 +64,6 @@ public actual fun TestConfigurationBuilder.setupJvmPipelineSteps(parser: FirPars
 )
 public actual fun FirDistinctSourceElementsHandler(testServices: TestServices): FirAnalysisHandler =
     FirDistinctSourceElementsHandler(testServices)
+
+internal actual fun FirTypeOperatorCall.typeOperatorCallNonFatalDiagnosticsCompat():
+    List<ConeDiagnostic> = nonFatalDiagnostics

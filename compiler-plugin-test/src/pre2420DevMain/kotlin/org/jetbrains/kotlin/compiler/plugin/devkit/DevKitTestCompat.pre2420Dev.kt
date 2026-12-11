@@ -1,5 +1,7 @@
 package org.jetbrains.kotlin.compiler.plugin.devkit
 
+import org.jetbrains.kotlin.fir.diagnostics.ConeDiagnostic
+import org.jetbrains.kotlin.fir.expressions.FirTypeOperatorCall
 import org.jetbrains.kotlin.test.Constructor
 import org.jetbrains.kotlin.test.FirParser
 import org.jetbrains.kotlin.test.WrappedException
@@ -68,3 +70,8 @@ public actual fun TestConfigurationBuilder.setupJvmPipelineSteps(parser: FirPars
 )
 public actual fun FirDistinctSourceElementsHandler(testServices: TestServices): FirAnalysisHandler =
     FirDistinctSourceElementsHandler(testServices)
+
+// CHANGED: FirTypeOperatorCall.nonFatalDiagnostics exists only from the 2.4.20 line, and no
+// upstream handler before it has a FirTypeOperatorCall CSR branch, so the list is always empty.
+internal actual fun FirTypeOperatorCall.typeOperatorCallNonFatalDiagnosticsCompat():
+    List<ConeDiagnostic> = emptyList()

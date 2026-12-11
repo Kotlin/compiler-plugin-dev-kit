@@ -110,6 +110,8 @@ find that version.
 `groupVersions("name") { condition }` groups only the versions that match. `groupVersionsCli` does the same for CLI
 targets only. Both serve as useful primitives if `split` isn't granular enough
 
+When the [branch point](../spec.md#branch-point) of an IDE version is known, the conditions are evaluated against it.
+
 Name each version group with the API that moved:
 
 ```kotlin

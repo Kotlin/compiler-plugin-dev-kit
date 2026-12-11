@@ -6,6 +6,7 @@
 package org.jetbrains.kotlin.compiler.plugin.devkit.runners
 
 import org.jetbrains.kotlin.compiler.plugin.devkit.backendTestPhase
+import org.jetbrains.kotlin.compiler.plugin.devkit.handlers.BackportedIrDiagnosticsHandler
 import org.jetbrains.kotlin.compiler.plugin.devkit.useFailureSuppressorsCompat
 import org.jetbrains.kotlin.js.test.runners.commonConfigurationForJsTest
 import org.jetbrains.kotlin.test.FirParser
@@ -13,7 +14,6 @@ import org.jetbrains.kotlin.test.TargetBackend
 import org.jetbrains.kotlin.test.backend.BlackBoxCodegenSuppressor
 import org.jetbrains.kotlin.test.backend.handlers.KlibBackendDiagnosticsHandler
 import org.jetbrains.kotlin.test.backend.handlers.NoFirCompilationErrorsHandler
-import org.jetbrains.kotlin.test.backend.ir.IrDiagnosticsHandler
 import org.jetbrains.kotlin.test.builders.TestConfigurationBuilder
 import org.jetbrains.kotlin.test.builders.configureFirHandlersStep
 import org.jetbrains.kotlin.test.builders.configureIrHandlersStep
@@ -49,10 +49,10 @@ public abstract class BackportedJsDiagnosticTestBase(
                 useHandlers(::NoFirCompilationErrorsHandler)
             }
             configureIrHandlersStep {
-                useHandlers(::IrDiagnosticsHandler)
+                useHandlers(::BackportedIrDiagnosticsHandler)
             }
             configureLoweredIrHandlersStep {
-                useHandlers(::IrDiagnosticsHandler)
+                useHandlers(::BackportedIrDiagnosticsHandler)
             }
 
             useFailureSuppressorsCompat(
