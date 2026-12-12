@@ -6,21 +6,52 @@ import java.net.URLClassLoader
 import java.net.URLConnection
 import java.net.URLStreamHandler
 import java.nio.file.Path
+import java.security.ProtectionDomain
+import java.util.Collections
+import java.util.Enumeration
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.toPath
+import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.INDEX_NAME
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.addOverlayAndDependencies
 import org.jetbrains.kotlin.config.KotlinCompilerVersion
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
 public object VersionedPluginClassLoading {
-    private val cache = ConcurrentHashMap<String, URLClassLoader>()
+    private val cache = ConcurrentHashMap<String, ClassLoader>()
 
-    public fun resolve(anchor: Class<*>, id: String): URLClassLoader? {
+    /**
+     * @return a class loader that is also an [AutoCloseable]. Null when no version is compatible.
+     */
+    public fun resolve(anchor: Class<*>, id: String): ClassLoader? {
+        cache[id]?.let {
+            return it
+        }
         val parent = anchor.classLoader
         val currentVersion =
             KotlinCompilerVersion.getVersion()
                 ?.let(::KotlinToolingVersion)
                 ?.let(CompilerVersionAliases::map)
+        val index = parent.getResourceAsStream("${VersionResolution.PLUGIN_PATH}/$id/$INDEX_NAME")
+        if (index != null) {
+            currentVersion ?: return null
+            val files =
+                VersionResolution.readIndex(id, index.use { it.readBytes() }.decodeToString())
+            val classpath =
+                VersionResolution.resolveDeduplicated(files, id, currentVersion) { blob ->
+                    parent.getResourceAsStream(blob)?.use { it.readBytes() }
+                        ?: error("The jar of plugin '$id' has no entry $blob")
+                }
+            classpath ?: return null
+            return cache.getOrPut(id) {
+                DeduplicatedPluginClassLoader(
+                    id,
+                    classpath,
+                    parent,
+                    anchor.protectionDomain,
+                    parent.parent,
+                )
+            }
+        }
         val urls =
             if (parent is URLClassLoader) parent.urLs.toList()
             else
@@ -55,6 +86,39 @@ public object VersionedPluginClassLoading {
         URLClassLoader(urls, parent) {
         override fun close() {
             super.close()
+            cache.remove(id, this)
+        }
+    }
+
+    /**
+     * Loads the classes of a deduplicated plugin.
+     *
+     * @param classpath the path of the blob of each file in the jar, by the path of the file in a
+     *   classpath root.
+     * @param jar the class loader that has the jar of the plugin. It reads a blob when the plugin
+     *   first needs the file.
+     */
+    private class DeduplicatedPluginClassLoader(
+        val id: String,
+        private val classpath: Map<String, String>,
+        private val jar: ClassLoader,
+        private val protectionDomain: ProtectionDomain?,
+        parent: ClassLoader,
+    ) : ClassLoader(parent), AutoCloseable {
+        override fun findClass(name: String): Class<*> {
+            val bytes =
+                classpath[name.replace('.', '/') + ".class"]?.let(jar::getResourceAsStream)?.use {
+                    it.readBytes()
+                } ?: throw ClassNotFoundException(name)
+            return defineClass(name, bytes, 0, bytes.size, protectionDomain)
+        }
+
+        override fun findResource(name: String): URL? = classpath[name]?.let(jar::getResource)
+
+        override fun findResources(name: String): Enumeration<URL> =
+            Collections.enumeration(listOfNotNull(findResource(name)))
+
+        override fun close() {
             cache.remove(id, this)
         }
     }
