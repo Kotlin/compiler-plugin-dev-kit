@@ -33,6 +33,7 @@ pluginDevKit {
     }
 
     versionHierarchy {
+        pre("2.5.20-dev-8028", "preParseTreeMetaInfoProcessor")
         pre("2.5.20-dev-3434", "preJvmCodegenDirectives")
         post("2.5.0-dev-5676", "postLibraryProviderRemoval")
         pre("2.4.20-dev-5744", "preTestInfrastructureException")

@@ -36,7 +36,7 @@ import org.jetbrains.kotlin.test.frontend.fir.handlers.FirResolvedTypesVerifier
 import org.jetbrains.kotlin.test.frontend.fir.handlers.FirScopeDumpHandler
 import org.jetbrains.kotlin.test.frontend.fir.handlers.FirVFirDumpHandler
 import org.jetbrains.kotlin.test.frontend.fir.handlers.NonSourceErrorMessagesHandler
-import org.jetbrains.kotlin.test.frontend.fir.handlers.PsiLightTreeMetaInfoProcessor
+import org.jetbrains.kotlin.test.frontend.fir.handlers.ParseTreeMetaInfoProcessor
 import org.jetbrains.kotlin.test.services.PhasedPipelineChecker
 
 public abstract class BackportedFirPhasedDiagnosticTest(
@@ -71,7 +71,7 @@ public abstract class BackportedFirPhasedDiagnosticTest(
                 commonBackendHandlersForCodegenTest(includeNoCompilationErrorsHandler = false)
             }
 
-            useMetaInfoProcessors(::PsiLightTreeMetaInfoProcessor)
+            useMetaInfoProcessors(::ParseTreeMetaInfoProcessor)
             useAfterAnalysisCheckers(::NonSourceErrorMessagesHandler)
             useFailureSuppressorsCompat(::PhasedPipelineChecker, ::FirFailingTestSuppressor)
             enableMetaInfoHandler()
