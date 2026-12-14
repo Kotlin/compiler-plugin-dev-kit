@@ -45,6 +45,7 @@ pluginDevKit {
     }
 
     versionHierarchy {
+        split("2.5.20-dev-7612", "SpecHelpersTestType")
         split("2.5.20-dev-3434", "JvmCodegenDirectives")
         split("CodegenTestPhase") {
             it < KotlinToolingVersion("2.5.0-dev-8142") || it == KotlinToolingVersion("2.5.0-Beta1")

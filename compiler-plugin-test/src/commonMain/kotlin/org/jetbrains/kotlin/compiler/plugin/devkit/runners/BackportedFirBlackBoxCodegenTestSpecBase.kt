@@ -5,6 +5,7 @@
 
 package org.jetbrains.kotlin.compiler.plugin.devkit.runners
 
+import org.jetbrains.kotlin.compiler.plugin.devkit.boxSpecHelpersTestType
 import org.jetbrains.kotlin.compiler.plugin.devkit.useFailureSuppressorsCompat
 import org.jetbrains.kotlin.test.FirParser
 import org.jetbrains.kotlin.test.backend.BlackBoxCodegenSuppressor
@@ -30,7 +31,9 @@ public abstract class BackportedFirBlackBoxCodegenTestSpecBase(
                 +FULL_JDK
             }
             useSourcePreprocessor(::PackageNamePreprocessor)
-            useAdditionalSourceProviders({ SpecHelpersSourceFilesProvider(it, "codegen/box") })
+            useAdditionalSourceProviders({
+                SpecHelpersSourceFilesProvider(it, boxSpecHelpersTestType)
+            })
             useFailureSuppressorsCompat(
                 ::FirFailingTestSuppressor,
                 ::BlackBoxCodegenSuppressor,

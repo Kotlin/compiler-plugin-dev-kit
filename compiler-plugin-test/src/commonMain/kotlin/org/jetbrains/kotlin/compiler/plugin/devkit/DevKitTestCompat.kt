@@ -225,3 +225,9 @@ public expect val DISABLE_GENERATED_FIR_TAGS: SimpleDirective
 public expect val DisableGeneratedFirTagsContainer: SimpleDirectivesContainer
 
 public expect val FirOutputArtifact.mainFirFilesByTestFileCompat: Map<TestFile, FirFile>
+
+/**
+ * The `testType` of the box codegen spec tests, for use by `SpecHelpersSourceFilesProvider`.
+ * `2.5.20-dev-7612` changed the value from `codegen/box` to `box`.
+ */
+public expect val boxSpecHelpersTestType: String

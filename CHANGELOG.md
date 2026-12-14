@@ -16,6 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Backported `FirTypeRef.toRegularClassSymbol`
 
+### Fixed
+
+- Box codegen test bases no longer fail on Kotlin `2.5.20-dev-7612`+ with `Unexpected test type: codegen/box` (#157).
+
 ## [0.2.0] - 2026-12-04
 
 ### Added
