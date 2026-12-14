@@ -1,4 +1,4 @@
-@file:OptIn(ExternalKotlinTargetApi::class)
+@file:OptIn(ExternalKotlinTargetApi::class, InternalKotlinGradlePluginApi::class)
 
 package org.jetbrains.kotlin.compiler.plugin.devkit
 
@@ -25,6 +25,7 @@ import org.gradle.kotlin.dsl.named
 import org.gradle.kotlin.dsl.the
 import org.gradle.language.base.plugins.LifecycleBasePlugin
 import org.jetbrains.kotlin.gradle.ExternalKotlinTargetApi
+import org.jetbrains.kotlin.gradle.InternalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.HasConfigurableKotlinCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -53,7 +54,9 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.external.createExternalKotlinTarge
 import org.jetbrains.kotlin.gradle.plugin.mpp.external.publishSources
 import org.jetbrains.kotlin.gradle.plugin.sources.AbstractKotlinSourceSet
 import org.jetbrains.kotlin.gradle.targets.jvm.tasks.KotlinJvmTest
+import org.jetbrains.kotlin.gradle.tasks.K2MultiplatformStructure
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.jetbrains.kotlin.gradle.testing.KotlinTaskTestRun
 import org.jetbrains.kotlin.gradle.testing.internal.KotlinTestsRegistry
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
@@ -279,7 +282,7 @@ internal class DevKitCompilationFactory(override val target: DevKitTarget) :
 
         val javaSourceSet = javaSourceSets.maybeCreate(sourceSetName)
 
-        return target.createCompilation {
+        val compilation = target.createCompilation {
             compilationName = name
             defaultSourceSet =
                 kotlinExtension.sourceSets.create(sourceSetName).apply {
@@ -292,6 +295,63 @@ internal class DevKitCompilationFactory(override val target: DevKitTarget) :
             configure(::createResourcesTask)
             configure(::wireJavaSources)
         }
+        forceFragmentClasspaths(compilation)
+        return compilation
+    }
+}
+
+/**
+ * `kotlin.kmp.separateCompilation` compiles every source set of a compilation in its own compiler
+ * session, and the classpath of that session comes from the *source set's* dependency declarations,
+ * which KGP resolves once per source set. That can never carry the DevKit's forced versions: one
+ * shared source set belongs to many targets, each of which forces a different Kotlin version, and
+ * only the compilation's own classpath has the right one. So the DevKit replaces the fragment
+ * dependencies itself: every *root* fragment (one that refines nothing) gets the compilation's
+ * classpath, and the other fragments see it through the fragments they refine, the way the scheme
+ * already shares dependencies of common source sets. The leaf fragment keeps getting the
+ * compilation's classpath directly, so every library appears exactly once on each side of a refines
+ * edge, which actualization requires.
+ *
+ * This is the DevKit's Gradle-side half of separate compilation support. The compiler-side half is
+ * that a dependency the fragments read as JVM class files - `kotlin-compiler` itself, for this
+ * project - is actualized against the leaf's own reading of the same jar, and the compiler's member
+ * matching cannot unify the two deserialized copies (KT-77546, 25-8691174). The
+ * `separate-comp-proto` included build supplies the missing half: its compiler plugin makes every
+ * fragment session's class lookups return the leaf's own symbols, so there is only one reading to
+ * actualize. That plugin is applied to the `-runtime` and `-test` modules and needs KGP >=
+ * 2.5.0-RC, whose compiler is the first that can read JVM jars in fragment sessions at all. This
+ * Gradle-side wiring is inert while the scheme is off.
+ */
+context(_: HasProject)
+private fun forceFragmentClasspaths(compilation: DevKitCompilation) {
+    if (project.findProperty("kotlin.kmp.separateCompilation")?.toString()?.toBoolean() != true)
+        return
+
+    tasks.named(compilation.compileKotlinTaskName) task@{
+        val compileTask = this as? KotlinCompile ?: return@task
+        val structure = compileTask.multiplatformStructure
+        val friends = compilation.associatedCompilations.map { it.output.classesDirs }
+        structure.fragments.set(
+            project.provider {
+                val sourceSets = compilation.allKotlinSourceSets
+                sourceSets
+                    .groupBy { it.name }
+                    .map { (name, sets) ->
+                        val refinesNothing = sets.all { sourceSet ->
+                            sourceSet.dependsOn.none { it in sourceSets }
+                        }
+                        K2MultiplatformStructure.Fragment(
+                            name,
+                            project.files(sets.map { it.kotlin }),
+                            // Nested inputs may not share values, so every fragment gets its own
+                            // collection.
+                            if (refinesNothing) project.files(compilation.compileDependencyFiles)
+                            else project.files(),
+                            project.files(friends),
+                        )
+                    }
+            },
+        )
     }
 }
 
