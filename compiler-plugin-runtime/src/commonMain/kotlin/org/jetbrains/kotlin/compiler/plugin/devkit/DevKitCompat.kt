@@ -3,6 +3,8 @@ package org.jetbrains.kotlin.compiler.plugin.devkit
 import org.jetbrains.kotlin.KtFakeSourceElementKind
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.KtSourceElementOffsetStrategy as CompilerOffsetStrategy
+import org.jetbrains.kotlin.fir.extensions.DeclarationGenerationContext
+import org.jetbrains.kotlin.fir.extensions.PluginTypeResolver
 
 @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
 @Suppress("DEPRECATION")
@@ -47,6 +49,13 @@ public expect fun KtSourceElement.fakeElementCompat(
  * [KtFakeSourceElementKind.PluginGenerated.Default] is used
  */
 public expect fun pluginGeneratedSourceElementKind(marker: Any? = null): KtFakeSourceElementKind
+
+/**
+ * Compatibility function for [DeclarationGenerationContext.typeResolver]
+ *
+ * Returns `null` pre 2.5.20-dev-4918 since contexts are always built without a type resolver there
+ */
+public expect val DeclarationGenerationContext<*>.typeResolverCompat: PluginTypeResolver?
 
 /**
  * Creates a plugin-generated fake source element using [fakeElementCompat]

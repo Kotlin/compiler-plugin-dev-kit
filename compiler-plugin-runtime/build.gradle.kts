@@ -36,6 +36,7 @@ pluginDevKit {
     }
     versionHierarchy {
         split("2.5.20-dev-5653", "DiagnosticFactoryPsiType")
+        split("2.5.20-dev-4918", "PluginTypeResolver")
 
         val irDiagnosticReporterAtWithoutSourceElementVersion =
             KotlinToolingVersion("2.5.0-dev-6921")
