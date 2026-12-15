@@ -14,6 +14,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Dynamic discovery of the known Kotlin and IDE versions (#15): the DevKit plugins work out the data of
+  `kotlin-versions.txt` at configuration time by resolving `kotlin-compiler-embeddable` with a dynamic version range
+  against the build's own repositories, and fetch the data of `ide-versions.txt` from JetBrains' release data services.
+  Both fall back to the checked-in files when nothing can be discovered - no network, or a listing that lacks a
+  checked-in version. IDE releases merge over the checked-in entries, so a build that the services no longer serve
+  stays listed.
 - Backported `FirTypeRef.toRegularClassSymbol`
 
 ## [0.2.0] - 2026-12-04

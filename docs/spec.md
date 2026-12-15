@@ -138,10 +138,11 @@ commas or whitespace. A boolean property counts as true only when its value is e
     - `min` and `max` are [base versions](#base-version). The range compares by base version, so a bound of `2.4.20`
       also takes in `2.4.20-Beta1`.
     - Open-ended ranges are supported.
-    - The DevKit plugins have a built-in list of known non-dev [CLI versions](#cli-version) of [
-      `KnownVersions`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/KnownVersions.kt)
-      ([#15](https://github.com/Kotlin/compiler-plugin-dev-kit/issues/15)
-      tracks dynamic version resolution).
+    - The DevKit plugins work out the known non-dev [CLI versions](#cli-version) at configuration time
+      ([#15](https://github.com/Kotlin/compiler-plugin-dev-kit/issues/15)) by resolving `kotlin-compiler-embeddable` with
+      a dynamic version range against the build's own repositories, and fall back to the built-in list of [
+      `KnownVersions`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/KnownVersions.kt) when
+      nothing can be discovered - no network, or a repository that lacks a checked-in version.
     - The default for `betaAndRc` is `BetaAndRc.LATEST`
     - [`betaAndRc`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitPropertiesDsl.kt) is
       a [`BetaAndRc`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/BetaAndRc.kt), an enum with
@@ -161,11 +162,10 @@ commas or whitespace. A boolean property counts as true only when its value is e
     - It uses the IDE build mapping of [Version resolution](#version-resolution)
       ([#15](https://github.com/Kotlin/compiler-plugin-dev-kit/issues/15)). The DevKit skips a build that
       `ide-mappings.txt` doesn't map to a version.
-    - The DevKit plugins have a built-in list of known IDE builds in
-      [
+    - The DevKit plugins discover the known IDE builds the same way, from JetBrains' release data
+      services, falling back to the built-in [
       `ide-versions.txt`](../plugins/src/main/resources/META-INF/org/jetbrains/kotlin/compiler/plugin/devkit/ide-versions.txt),
-      grouped by product and [IDE channel](#ide-channel)
-      ([#15](https://github.com/Kotlin/compiler-plugin-dev-kit/issues/15)). The DevKit registers only the newest
+      grouped by product and [IDE channel](#ide-channel). The DevKit registers only the newest
       recorded build of each release line, so the number of targets stays reasonable.
     - For each IDE marketing version, for example `2026.3.3`, only the latest build of each [IDE channel](#ide-channel)
       is used. In practice, only the latest EAP of a [version](#ide-version) is used (known
@@ -910,3 +910,30 @@ aborts on the first failure: `fetch-all-kotlin-modules.py` exits with code `2` w
   writes `foo=` for a module with no mapping. The run fails when a mapping is blank, until a human fills it in.
 - `ide-mappings.txt` takes each IDE build's Kotlin version from the IDE's own library declaration. The script reads the
   newest `idea/*` tag at or below that build. The apt artifacts are available in `intellij-dependencies`.
+
+Dynamic version discovery ([#15](https://github.com/Kotlin/compiler-plugin-dev-kit/issues/15)) works out
+`kotlin-versions.txt` and `ide-versions.txt` live at configuration time, instead of only out of the jar:
+
+- [
+  `VersionDiscovery.kt`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/VersionDiscovery.kt) works
+  the Kotlin versions out through Gradle's own dependency resolution: a detached configuration resolves
+  `kotlin-compiler-embeddable` with a dynamic version range against the build's own repositories, and a component
+  selection rule records every version the repositories offer - newest first, out of their `maven-metadata.xml` -
+  before rejecting them all. That buys the services of real resolution: configured repositories with their
+  authentication and proxies, offline handling, and Gradle's metadata cache, in place of a fetch of one hardcoded URL.
+  The IDE versions are still fetched from the JetBrains services the script reads. Discovery falls back to the
+  checked-in files when nothing can be discovered: no network, or a response that doesn't parse. Kotlin discovery also
+  falls back when the repositories don't serve every checked-in version, and IDE discovery falls back per vendor: a
+  service that fails leaves that vendor's checked-in entries alone.
+- Discovered IDE releases merge over `ide-versions.txt`, because neither vendor promises to keep serving a build, so an
+  entry is only ever added or updated. A discovered Kotlin list that is missing a checked-in version - a repository
+  that serves fewer than that, or a walk a network failure cut short - falls back to `kotlin-versions.txt` instead of
+  narrowing the catalogue, so discovery only ever adds releases, never drops them.
+- The Kotlin resolution caches its listing for 10 minutes, because Gradle's default would let a newly published release
+  go unnoticed for a day. That TTL is also what expires the configuration cache entry: the next build after it runs
+  discovery again, and registers what it found. The IDE fetch runs in a Gradle
+  [ValueSource](https://docs.gradle.org/current/javadoc/org/gradle/api/provider/ValueSource.html), which makes the
+  configuration cache re-check the list on every build: a newly published release invalidates the cache entry, and the
+  next build registers it. Each Gradle process runs each discovery at most once every 10 minutes, because every project
+  of a build asks for the same lists.
+- `ide-mappings.txt` is not discovered. A build the file doesn't map never becomes a target, however new it is.

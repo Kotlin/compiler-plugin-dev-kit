@@ -1,5 +1,6 @@
 package org.jetbrains.kotlin.compiler.plugin.devkit
 
+import org.jetbrains.kotlin.gradle.plugin.HasProject
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
 /**
@@ -31,9 +32,13 @@ internal data class IdeTrack(
 }
 
 /**
- * Every Kotlin release, IDE build and Kotlin module the dev kit knows of, read out of this jar from
- * the lists that `fetch-all-kotlin-versions.py`, `fetch-all-ide-versions.py` and
- * `fetch-all-kotlin-modules.py` generate.
+ * Every Kotlin release, IDE build and Kotlin module the dev kit knows of.
+ *
+ * The Kotlin releases are worked out through Gradle's dependency resolution, from the versions the
+ * build's own repositories offer; the IDE builds are fetched from the same JetBrains services that
+ * `fetch-all-ide-versions.py` reads. The resources are the fallback: when nothing can be
+ * discovered - no network, no repository that serves the releases, or a response that doesn't
+ * parse - the lists are read out of this jar instead.
  *
  * The version lists are only a catalogue of what exists; which of it a build actually tests against
  * is decided by the `minCliVersion`/`minIdeaVersion` family of properties.
@@ -50,9 +55,10 @@ internal object KnownVersions {
             "canary" to IdeStability.EAP,
         )
 
-    /** Every Kotlin release published to Maven Central, ascending. */
-    val kotlinVersions: List<KotlinToolingVersion> =
-        readLines("kotlin-versions.txt").map(::KotlinToolingVersion).sorted()
+    /** Every Kotlin release the build's repositories offer, ascending. */
+    context(_: HasProject)
+    val kotlinVersions: List<KotlinToolingVersion>
+        get() = parseKotlinVersions(kotlinVersionsText(project))
 
     /**
      * The newest platform build of every recorded IDE release line - one Android Studio platform
@@ -62,22 +68,9 @@ internal object KnownVersions {
      * Superseded builds of a line are dropped: nobody is expected to stay on last week's EAP, and
      * each one bundling a different compiler would otherwise cost a target of its own.
      */
-    val ideTracks: Map<IdeTrack, IdeBuildNumber> = buildMap {
-        var channel = ""
-        var stability: IdeStability? = null
-        for (line in readLines("ide-versions.txt")) {
-            if (line.startsWith('[') && line.endsWith(']')) {
-                channel = line.trim('[', ']')
-                stability = stabilityByChannel[channel.substringAfterLast('-')]
-            } else if (stability != null) {
-                merge(
-                    IdeTrack(channel, line.substringAfter('='), stability),
-                    IdeBuildNumber(line.substringBefore('=')),
-                    ::maxOf,
-                )
-            }
-        }
-    }
+    context(_: HasProject)
+    val ideTracks: Map<IdeTrack, IdeBuildNumber>
+        get() = parseIdeTracks(providers.of(IdeVersionsDiscovery::class.java) {}.get())
 
     /**
      * The [ideTracks] the `minIdeaVersion` family of settings selects, which is what both the
@@ -86,6 +79,7 @@ internal object KnownVersions {
      *
      * @param max upper bound on the platform baseline, infinite if null
      */
+    context(_: HasProject)
     fun ideTracksInRange(
         min: IdeBuildNumber,
         max: Int? = null,
@@ -110,15 +104,37 @@ internal object KnownVersions {
             line.substringBefore('=').trim() to line.substringAfter('=').trim()
         }
 
-    private fun readLines(name: String): List<String> {
-        val path = "$RESOURCE_DIR/$name"
-        val resource =
-            requireNotNull(javaClass.classLoader.getResourceAsStream(path)) {
-                "$path is missing from the dev kit's own jar"
+    internal fun parseKotlinVersions(text: String): List<KotlinToolingVersion> =
+        textLines(text).map(::KotlinToolingVersion).sorted()
+
+    internal fun parseIdeTracks(text: String): Map<IdeTrack, IdeBuildNumber> = buildMap {
+        var channel = ""
+        var stability: IdeStability? = null
+        for (line in textLines(text)) {
+            if (line.startsWith('[') && line.endsWith(']')) {
+                channel = line.trim('[', ']')
+                stability = stabilityByChannel[channel.substringAfterLast('-')]
+            } else if (stability != null) {
+                merge(
+                    IdeTrack(channel, line.substringAfter('='), stability),
+                    IdeBuildNumber(line.substringBefore('=')),
+                    ::maxOf,
+                )
             }
-        return resource
-            .use { it.reader().readLines() }
-            .map(String::trim)
-            .filter { it.isNotEmpty() && !it.startsWith('#') }
+        }
     }
+
+    internal fun resourceText(name: String): String {
+        val path = "$RESOURCE_DIR/$name"
+        return requireNotNull(
+            javaClass.classLoader.getResourceAsStream(path)?.use { it.reader().readText() },
+        ) {
+            "$path is missing from the dev kit's own jar"
+        }
+    }
+
+    private fun readLines(name: String): List<String> = textLines(resourceText(name))
+
+    private fun textLines(text: String): List<String> =
+        text.lines().map(String::trim).filter { it.isNotEmpty() && !it.startsWith('#') }
 }
