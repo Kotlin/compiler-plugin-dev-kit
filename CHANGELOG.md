@@ -15,7 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Backported `PluginTypeResolver`
-- Added compatibility for `DeclarationGenerationContext.typeResolver`, returning `null` on older versions
+- Compatibility for `DeclarationGenerationContext.typeResolver`, returning `null` on older versions
+- `useLatestBootstrap(count)` adds the `count` newest bootstrap builds of the newest base version. The
+  `useLatestBootstrap` property accepts the count as a number, and the DevKit's runtime libraries now register up to the
+  last 5 bootstrap builds.
 
 ## [0.2.1] - 2026-12-14
 
@@ -45,7 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     - `TestPhase` type alias
 - A [multiversioning guide](./docs/multiversioning/0-multiversioning.md)
 - `pluginId`, `classLoaderId`, and `generatedClassesPackage` properties to replace the all-encompassing `pluginPackage`.
-    - Using `classLoaderId` allows cross-plugin interaction (#66)! 
+    - Using `classLoaderId` allows cross-plugin interaction (#66)!
 - Backported `DeclarationFinder` to pre-2.3.20, with convenience *properties* `finderForBuiltins` and `finderForSource`,
   and compatibility methods `finderForBuiltinsCompat` and `finderForSourceCompat` that closely match the API (#108)
     - This does not backport the IC semantics, though. #141 tracks such future work

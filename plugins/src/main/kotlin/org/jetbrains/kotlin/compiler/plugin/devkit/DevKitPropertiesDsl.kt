@@ -146,10 +146,8 @@ internal constructor(final override val project: Project, targetClass: KClass<Ta
     /** Adds the latest Kotlin dev version. This is useful for reacting early to breaking changes */
     public fun useLatestDev() {
         val latestDev =
-            providers
-                .of(LatestDevVersion::class.java) { parameters { repository.set(DEV_REPOSITORY) } }
-                .get()
-        testAgainst(KotlinToolingVersion(latestDev), forIde = false)
+            latestVersions(DEV_REPOSITORY, 1).singleOrNull()?.let(::KotlinToolingVersion)
+        if (latestDev != null) testAgainst(latestDev, forIde = false)
     }
 
     /**
@@ -157,19 +155,31 @@ internal constructor(final override val project: Project, targetClass: KClass<Ta
      * changes
      */
     public fun useLatestBootstrap() {
-        val latestBootstrap =
-            providers
-                .of(LatestDevVersion::class.java) {
-                    parameters { repository.set(BOOTSTRAP_REPOSITORY) }
-                }
-                .get()
-        testAgainst(KotlinToolingVersion(latestBootstrap), forIde = false)
+        useLatestBootstrap(1)
     }
+
+    /** Adds the [count] latest Kotlin bootstrap versions, all builds of the newest base version. */
+    public fun useLatestBootstrap(count: Int) {
+        require(count >= 1) { "useLatestBootstrap: count must be at least 1, but is $count" }
+        latestVersions(BOOTSTRAP_REPOSITORY, count).reversed().forEach {
+            testAgainst(KotlinToolingVersion(it), forIde = false)
+        }
+    }
+
+    private fun latestVersions(repository: String, count: Int): List<String> =
+        providers
+            .of(LatestDevVersion::class.java) {
+                parameters {
+                    this.repository.set(repository)
+                    this.count.set(count)
+                }
+            }
+            .get()
 
     /**
      * Which registered [testAgainst] version the `default(Functional)Test` task delegates to.
-     * Defaults to [DEFAULT_TEST_VERSION_PROPERTY], the Kotlin version applied to the build, or an
-     * arbitrary target otherwise
+     * Defaults to [DEFAULT_TEST_VERSION_PROPERTY], the Kotlin version applied to the build, or the
+     * highest registered version otherwise
      *
      * @see [defaultTestVersion] to set this using a version instead
      */
@@ -177,8 +187,8 @@ internal constructor(final override val project: Project, targetClass: KClass<Ta
 
     /**
      * Sets the [testAgainst] version the `default(Functional)Test` task delegates to. Defaults to
-     * [DEFAULT_TEST_VERSION_PROPERTY], the Kotlin version applied to the build, or an arbitrary
-     * target otherwise
+     * [DEFAULT_TEST_VERSION_PROPERTY], the Kotlin version applied to the build, or the highest
+     * registered version otherwise
      */
     public fun defaultTestVersion(version: KotlinToolingVersion) {
         defaultTestTarget.set(testAgainst(version))
@@ -265,14 +275,20 @@ internal constructor(final override val project: Project, targetClass: KClass<Ta
                 gradleProperty(INCLUDE_IDEA_EAP_PROPERTY).isTrue(),
             )
         if (gradleProperty(USE_LATEST_DEV_PROPERTY).isTrue()) useLatestDev()
-        if (gradleProperty(USE_LATEST_BOOTSTRAP_PROPERTY).isTrue()) useLatestBootstrap()
+        parseBooleanOrNumber(
+                USE_LATEST_BOOTSTRAP_PROPERTY,
+                gradleProperty(USE_LATEST_BOOTSTRAP_PROPERTY).orNull,
+            )
+            ?.let {
+                useLatestBootstrap(it)
+            }
 
         if (testAgainst.isEmpty()) testAgainst(kotlinToolingVersion, forIde = false)
 
         defaultTestTarget.convention(
             gradleProperty(DEFAULT_TEST_VERSION_PROPERTY).orNull?.let(::testAgainst)
                 ?: testAgainst.findByName(kotlinToolingVersion.versionName)
-                ?: testAgainst.last(),
+                ?: testAgainst.maxBy { it.version },
         )
     }
 

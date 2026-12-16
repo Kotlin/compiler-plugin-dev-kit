@@ -123,7 +123,7 @@ commas or whitespace. A boolean property counts as true only when its value is e
 | `testAgainst("2.x.y")`                          | `testAgainst`                                                         |
 | `cliVersions(min, max, betaAndRc)`              | `minCliVersion`, `maxCliVersion`, `includeBetaAndRc`                  |
 | `ideaVersions(min, max, includeRc, includeEap)` | `minIdeaVersion`, `maxIdeaVersion`, `includeIdeaRc`, `includeIdeaEap` |
-| `useLatestDev()`, `useLatestBootstrap()`        | `useLatestDev`, `useLatestBootstrap`                                  |
+| `useLatestDev()`, `useLatestBootstrap(count)`   | `useLatestDev`, `useLatestBootstrap`                                  |
 | `defaultTestVersion("2.x.y")`                   | `defaultTestVersion`                                                  |
 | `pluginId = "foo.bar"`                          | `pluginId`                                                            |
 | `generatedClassesPackage = "foo.bar"`           | `generatedClassesPackage`                                             |
@@ -180,12 +180,16 @@ commas or whitespace. A boolean property counts as true only when its value is e
   get the latest Kotlin [version](#cli-version) from the `dev`/`bootstrap` repository and add it as
   a [CLI version](#cli-version). They help automated CI checks find breaking changes.
 - [
+  `useLatestBootstrap(count)`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitPropertiesDsl.kt)
+  adds the `count` newest bootstrap builds. They are all builds of the newest
+  [base version](#base-version).
+- [
   `defaultTestVersion("2.x.y")`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitPropertiesDsl.kt)
   sets the [version](#version) that the `default*Test` tasks run against (possibly not
   useful, [#71](https://github.com/Kotlin/compiler-plugin-dev-kit/issues/71)).
     - If the other properties don't add this [version](#version), `defaultTestVersion` adds it like `testAgainst` does.
     - If no default is set, the task falls back to the build's own Kotlin version if the build registers it. Otherwise
-      it falls back to an arbitrary registered version.
+      it falls back to the highest registered version.
 - If none of the properties above add a [version](#version), the DevKit adds the `kotlinToolingVersion` of KGP as a
   [CLI version](#cli-version). So the build always has at least 1 [version](#version).
 - [

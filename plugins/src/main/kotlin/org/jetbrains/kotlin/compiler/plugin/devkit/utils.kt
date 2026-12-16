@@ -175,6 +175,17 @@ internal fun listFromGradleProperty(property: String): List<String> =
         it.isNotEmpty()
     }
 
+internal fun parseBooleanOrNumber(propertyName: String, value: String?): Int? {
+    if (value.isNullOrBlank()) return null
+    value.toBooleanStrictOrNull()?.let {
+        return if (it) 1 else null
+    }
+    value.toIntOrNull()?.let {
+        return it
+    }
+    error("$propertyName must be true, false, or a number, but is '$value'")
+}
+
 internal val KotlinSourceSet.allResourceDirectories
     get() =
         (this as AbstractKotlinSourceSet).withDependsOnClosure.map {
