@@ -16,6 +16,7 @@ import org.gradle.api.file.ArchiveOperations
 import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileCollection
+import org.gradle.api.file.RelativePath
 import org.gradle.api.java.archives.internal.DefaultManifest
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
@@ -44,6 +45,7 @@ import org.jetbrains.kotlin.compiler.plugin.devkit.CompilerVersionAliases.ideBra
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.DEPENDENCIES_PATH
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.ENTRY_POINT_PATH
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.PLUGIN_PATH
+import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.VERSIONS_FILE
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.VERSIONS_PATH
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
@@ -225,6 +227,11 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
     private val writeMultiVersionSourceSets: TaskProvider<WriteMultiVersionSourceSets> =
         tasks.register<WriteMultiVersionSourceSets>("writeMultiVersionSourceSets") {
             outputDir.set(layout.buildDirectory.dir("multiVersionSourceSets"))
+        }
+
+    private val writeJarIndex: TaskProvider<WriteJarIndex> =
+        tasks.register<WriteJarIndex>("writeJarIndex") {
+            outputDir.set(layout.buildDirectory.dir("jarIndex"))
         }
 
     private val ideSourceSetsConfiguration =
@@ -685,55 +692,55 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
         )
         // Adapted from
         // https://github.com/infix-de/testBalloon/blob/main/testBalloon-compiler-plugin/build.gradle.kts
-        mainJar {
-            val includedDependencies =
-                project.configurations.resolvable("includedDependencies") {
-                    val from =
-                        project.configurations.getByName(
-                            surrogateTarget.mainCompilation.runtimeDependencyConfigurationName,
-                        )
-                    extendsFrom(from)
-                    attributes.addAllLater(from.attributes)
 
-                    // ensure it sees the pre-transformed artifacts
-                    attributes {
-                        attribute(
-                            KotlinCompilerVersion.attribute,
-                            KotlinCompilerVersion.noVersion,
-                        )
-                    }
-                    exclude(module = "kotlin-stdlib")
-                }
-            val includedEntryPoint =
-                project.configurations.create("includedEntryPoint") {
-                    isCanBeConsumed = false
-                    val from =
-                        project.configurations.getByName(
-                            surrogateTarget.mainCompilation.runtimeDependencyConfigurationName,
-                        )
-                    attributes.addAllLater(from.attributes)
+        val includedDependencies =
+            project.configurations.resolvable("includedDependencies") {
+                val from =
+                    project.configurations.getByName(
+                        surrogateTarget.mainCompilation.runtimeDependencyConfigurationName,
+                    )
+                extendsFrom(from)
+                attributes.addAllLater(from.attributes)
 
-                    // ensure it sees the pre-transformed artifacts
-                    attributes {
-                        attribute(
-                            KotlinCompilerVersion.attribute,
-                            KotlinCompilerVersion.noVersion,
-                        )
-                    }
-                    exclude(module = "kotlin-stdlib")
+                // ensure it sees the pre-transformed artifacts
+                attributes {
+                    attribute(
+                        KotlinCompilerVersion.attribute,
+                        KotlinCompilerVersion.noVersion,
+                    )
                 }
-            dependencies {
-                includedEntryPoint("$DEV_KIT_GROUP:compiler-plugin-runtime:$DEV_KIT_VERSION")
+                exclude(module = "kotlin-stdlib")
             }
+        val includedEntryPoint =
+            project.configurations.create("includedEntryPoint") {
+                isCanBeConsumed = false
+                val from =
+                    project.configurations.getByName(
+                        surrogateTarget.mainCompilation.runtimeDependencyConfigurationName,
+                    )
+                attributes.addAllLater(from.attributes)
 
+                // ensure it sees the pre-transformed artifacts
+                attributes {
+                    attribute(
+                        KotlinCompilerVersion.attribute,
+                        KotlinCompilerVersion.noVersion,
+                    )
+                }
+                exclude(module = "kotlin-stdlib")
+            }
+        dependencies {
+            includedEntryPoint("$DEV_KIT_GROUP:compiler-plugin-runtime:$DEV_KIT_VERSION")
+        }
+
+        val dependencyTrees = provider {
+            includedDependencies().elements().map {
+                archiveOperations.zipTree(it.asFile)
+            }
+        }
+        mainJar {
             into(classLoaderId.map { "$PLUGIN_PATH/$it/$DEPENDENCIES_PATH" }) {
-                from(
-                    provider {
-                        includedDependencies().elements().map {
-                            archiveOperations.zipTree(it.asFile)
-                        }
-                    },
-                ) {
+                from(dependencyTrees) {
                     eachFile {
                         // find the "expandedDir" that the fileTree uses (of the form zip-<hash>)
                         // and prepend it to the relative path so that each jar gets its own
@@ -773,6 +780,43 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
                     exclude("META-INF/MANIFEST.MF")
                 }
             }
+        }
+
+        writeJarIndex {
+            dependencies.putAll(
+                dependencyTrees.map { dependencyTrees ->
+                    buildMap {
+                        for (tree in dependencyTrees) {
+                            tree.visit {
+                                // find the "expandedDir" that the fileTree uses (of the form
+                                // zip-<hash>)
+                                // and prepend it to the relative path so that each jar gets its own
+                                // directory
+                                var expandedDir = file
+                                val segments = this.relativePath.segments.asList()
+                                for (segment in segments.asReversed()) {
+                                    check(expandedDir.name == segment) {
+                                        "Expected $expandedDir to have name $segment from $relativePath"
+                                    }
+                                    expandedDir = expandedDir.parentFile
+                                }
+                                // Detect multi-versioned dependencies and store their ID
+                                if (relativePath.lastName != VERSIONS_FILE) {
+                                    if (expandedDir.name !in this@buildMap)
+                                        put(expandedDir.name, "")
+                                } else {
+                                    val parentPath = relativePath.parent
+                                    if (
+                                        parentPath?.parent == RelativePath.parse(false, PLUGIN_PATH)
+                                    )
+                                        put(expandedDir.name, parentPath.lastName)
+                                    // otherwise, it's a random unrelated versions.txt file
+                                }
+                            }
+                        }
+                    }
+                },
+            )
         }
     }
 
@@ -892,6 +936,14 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
                 into(classLoaderId.map { "$PLUGIN_PATH/$it/$VERSIONS_PATH/$version" }) {
                     from(mainCompilation.output.allOutputs)
                 }
+            }
+        }
+        writeJarIndex {
+            versions.addAll(provider { testAgainst.map { "${it.version}" } })
+        }
+        mainJar {
+            into(classLoaderId.map { "$PLUGIN_PATH/$it" }) {
+                from(writeJarIndex)
             }
         }
     }

@@ -22,7 +22,9 @@ import org.jetbrains.kotlin.tooling.core.isDev
 public object VersionResolution {
     public const val PLUGIN_PATH: String = "META-INF/kotlin/plugin"
     public const val VERSIONS_PATH: String = "versions"
+    public const val VERSIONS_FILE: String = "versions.txt"
     public const val DEPENDENCIES_PATH: String = "dependencies"
+    public const val DEPENDENCIES_FILE: String = "dependencies.txt"
     public const val ENTRY_POINT_PATH: String = "entryPoint"
 
     /**

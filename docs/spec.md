@@ -359,6 +359,8 @@ commas or whitespace. A boolean property counts as true only when its value is e
       `Kotlin-Compiler-Plugin-Since-Build` and `Kotlin-Compiler-Plugin-Until-Build`.
     - The DevKit generates the [entry point classes](#entry-point) into a separate `entry-point` compilation of the
       surrogate target.
+    - The jar also includes an index of `dependencies` and `versions`, stored as `dependencies.txt` and `versions.txt`
+      in `META-INF/kotlin/plugin/<classloader-id>/`. The index is used when [loading the plugin at runtime](#in-the-compiler-plugin-loading)
 - Generates tests into [
   `generatedTestsDir`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCompilerPlugin.kt),
   default `build/test-gen`:

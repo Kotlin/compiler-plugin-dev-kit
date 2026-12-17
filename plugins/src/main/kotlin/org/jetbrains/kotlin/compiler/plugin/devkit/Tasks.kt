@@ -22,9 +22,12 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.options.Option
 import org.gradle.api.tasks.testing.Test
+import org.gradle.kotlin.dsl.listProperty
 import org.gradle.kotlin.dsl.mapProperty
 import org.gradle.kotlin.dsl.withType
 import org.gradle.work.DisableCachingByDefault
+import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.DEPENDENCIES_FILE
+import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.VERSIONS_FILE
 
 @CacheableTask
 public abstract class JsReplGeneratorTask : DefaultTask() {
@@ -165,6 +168,27 @@ internal abstract class WriteMultiVersionSourceSets : DefaultTask() {
         }
         // clean up old files
         outputDir.listFiles()?.forEach { if (it.name !in sourceSets.keys) it.deleteRecursively() }
+    }
+}
+
+@DisableCachingByDefault(because = "it writes simple strings to files")
+internal abstract class WriteJarIndex : DefaultTask() {
+    @get:Input val dependencies: MapProperty<String, String> = project.objects.mapProperty()
+
+    @get:Input val versions: ListProperty<String> = project.objects.listProperty()
+
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val outputDir = outputDir.get().asFile
+        outputDir.mkdirs()
+        val versions = versions.get()
+        val dependencies = dependencies.get()
+        outputDir.resolve(VERSIONS_FILE).writeText(versions.joinToString("\n"))
+        outputDir
+            .resolve(DEPENDENCIES_FILE)
+            .writeText(dependencies.entries.joinToString("\n") { (key, value) -> "$key=$value" })
     }
 }
 
