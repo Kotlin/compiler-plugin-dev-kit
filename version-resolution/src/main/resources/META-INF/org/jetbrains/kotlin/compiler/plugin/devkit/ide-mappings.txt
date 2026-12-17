@@ -319,6 +319,7 @@
 # Android Studio Stingray 1 | 2026.3.1 Canary 5 (canary)
 # Android Studio Stingray 1 | 2026.3.1 Canary 4 (canary)
 # Android Studio Stingray 1 | 2026.3.1 Canary 6 (canary)
+# Android Studio Stingray 1 | 2026.3.1 RC 1 (beta)
 263.7307.200=2.5.0-ij263-56
 # IntelliJ IDEA 2026.3.0.1 (stable)
 263.7307.353=2.5.0-ij263-56
