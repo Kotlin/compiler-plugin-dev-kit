@@ -40,6 +40,13 @@ pluginDevKit {
         split("2.5.20-dev-5653", "DiagnosticFactoryPsiType")
         split("2.5.20-dev-4918", "PluginTypeResolver")
 
+        // TODO simplify when we drop support for 2.5.20-dev-2623 bootstrap
+        val declarationType = KotlinToolingVersion("2.5.20-dev-2998")
+        val predicateMatching = KotlinToolingVersion("2.5.20-dev-1540")
+        post(declarationType, "postDeclarationType")
+        groupVersions("predicateMatchingKotlinTarget") { it in predicateMatching..<declarationType }
+        pre(predicateMatching, "prePredicateMatching")
+
         val irDiagnosticReporterAtWithoutSourceElementVersion =
             KotlinToolingVersion("2.5.0-dev-6921")
         val irDiagnosticReporterAtVersion = KotlinToolingVersion("2.5.0-dev-9346")

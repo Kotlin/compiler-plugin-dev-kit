@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `useLatestBootstrap(count)` adds the `count` newest bootstrap builds of the newest base version. The
   `useLatestBootstrap` property accepts the count as a number, and the DevKit's runtime libraries now register up to the
   last 5 bootstrap builds.
+- Compatibility for `AbstractPredicate.matching` (as `matchingCompat`), and backport `DeclarationType` (with no-op
+  `matches`) (#159).
 
 ## [0.2.1] - 2026-12-14
 

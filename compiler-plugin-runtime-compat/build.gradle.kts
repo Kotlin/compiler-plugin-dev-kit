@@ -32,6 +32,7 @@ pluginDevKit {
     versionHierarchy {
         split("2.5.20-dev-6566", "PositioningStrategyKind")
         pre("2.5.20-dev-4918", "prePluginTypeResolver")
+        pre("2.5.20-dev-2998", "preDeclarationType")
         split("2.5.0-dev-1109", "ConeTypeParameterRefactor")
         pre("2.4.20-dev-2942", "preMessageCollectorAccess")
         split("2.4.0-dev-2491", "IrDiagnosticContext")
