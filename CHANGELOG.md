@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-17
+
 ### Added
 
 - Backported `PluginTypeResolver`
@@ -22,6 +24,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   last 5 bootstrap builds.
 - Compatibility for `AbstractPredicate.matching` (as `matchingCompat`), and backport `DeclarationType` (with no-op
   `matches`) (#159).
+
+### Fixed
+
+- DevKit-based compiler plugins no longer need to run in a `URLClassLoader` nor a `ClassLoader` with a `getUrls` method.
+  This is primarily to support IntelliJ's Bazel setup (#159). This should also fix an issue where a
+  locally-developed-plugin running in IDE without KEFS errors due to mismatched caching.
 
 ## [0.2.1] - 2026-12-14
 
@@ -162,7 +170,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The functional-test setup of `gradle-plugin` now registers plugin dependencies declared in the same build and in the
   root build, not only in included builds (#105).
 
-[Unreleased]: https://github.com/Kotlin/compiler-plugin-dev-kit/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/Kotlin/compiler-plugin-dev-kit/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/Kotlin/compiler-plugin-dev-kit/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/Kotlin/compiler-plugin-dev-kit/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Kotlin/compiler-plugin-dev-kit/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Kotlin/compiler-plugin-dev-kit/compare/v0.0.4-dev-377...v0.1.0
