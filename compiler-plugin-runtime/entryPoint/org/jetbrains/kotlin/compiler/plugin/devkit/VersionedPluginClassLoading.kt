@@ -1,5 +1,6 @@
 package org.jetbrains.kotlin.compiler.plugin.devkit
 
+import java.net.JarURLConnection
 import java.net.URI
 import java.net.URL
 import java.net.URLClassLoader
@@ -22,15 +23,15 @@ public object VersionedPluginClassLoading {
                 ?.let(::KotlinToolingVersion)
                 ?.let(CompilerVersionAliases::map)
         val urls =
-            if (parent is URLClassLoader) parent.urLs.toList()
-            else
-                runCatching {
-                    val method = parent.javaClass.getMethod("getUrls")
-                    @Suppress("UNCHECKED_CAST")
-                    method.invoke(parent) as? Iterable<URL>
+            parent
+                .getResources("META-INF/MANIFEST.MF")
+                .asSequence()
+                .mapNotNull {
+                    // Doesn't actually connect! We're only using it as a glorified jar-url parser
+                    (it.openConnection() as? JarURLConnection)?.jarFileURL
                 }
-                    .getOrNull()
-        if (currentVersion == null || urls == null) return null
+                .asIterable()
+        if (currentVersion == null) return null
         return cache.getOrPut(id) { resolveUncached(parent, id, urls, currentVersion) }
     }
 

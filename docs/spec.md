@@ -880,10 +880,8 @@ On the first call to `registerExtensions`, `processOption`, or `pluginOptions`, 
    the classloader isolation ID.
 3. The DevKit class calls [
    `VersionedPluginClassLoading.resolve`](../compiler-plugin-runtime/entryPoint/org/jetbrains/kotlin/compiler/plugin/devkit/VersionedPluginClassLoading.kt)
-   with the classloader isolation ID. `resolve` finds the current version (see below), and the URLs of the class loader.
-   For a class loader that isn't a `URLClassLoader`, it calls a public `getUrls()` method with reflection. The IntelliJ
-   `UrlClassLoader` has one.
-4. If the version or the URLs are unknown, `resolve` returns null, and the plugin doesn't load.
+   with the classloader isolation ID. `resolve` finds the current version (see below), and the jar URLs of the class loader by getting all `META-INF/MANIFEST.MF` resources and extracting the jar root from it.
+4. If the version is unknown, `resolve` returns null, and the plugin doesn't load.
 5. Otherwise, `resolve` runs the `addOverlayAndDependencies` function on each URL, with the classloader isolation ID.
    `resolve` ignores a jar that doesn't match that ID, so other plugins don't interfere with this one.
 6. `resolve` makes a `URLClassLoader` over the result. Its parent is the **parent** of the class loader of the entry
