@@ -11,7 +11,10 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.Task
 import org.gradle.api.artifacts.Configuration
+import org.gradle.api.attributes.Category
+import org.gradle.api.attributes.LibraryElements
 import org.gradle.api.attributes.Usage
+import org.gradle.api.attributes.java.TargetJvmEnvironment
 import org.gradle.api.file.ArchiveOperations
 import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
@@ -236,16 +239,25 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
 
     private val ideSourceSetsConfiguration =
         configurations.resolvable("devkitIdeSourceSetsClasspath") {
+            // Standard JVM attributes
+            attributes {
+                attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
+                attribute(
+                    TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+                    objects.named(TargetJvmEnvironment.STANDARD_JVM),
+                )
+                attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_API))
+                attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+                attribute(
+                    LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
+                    objects.named(LibraryElements.JAR),
+                )
+            }
             // We use source sets' declared dependencies instead of compilation classpaths because
             // compilation classpaths
             // also carry file dependencies on associated compilations' outputs, which would make
             // IDE import depend on those compilations.
             // That causes IDE sync to be very slow, and to break when there's compilation errors
-            val compileClasspath =
-                configurations.getByName(
-                    surrogateTarget.mainCompilation.compileDependencyConfigurationName,
-                )
-            attributes.addAllLater(compileClasspath.attributes)
             kotlinExtension.sourceSets.configureEach {
                 for (configName in
                     listOf(
