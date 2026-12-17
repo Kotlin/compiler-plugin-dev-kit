@@ -61,7 +61,11 @@ public object VersionedPluginClassLoading {
                     it.resolve("${name.replace('.', '/')}.class").pathString,
                 )
             }
-            stream ?: throw ClassNotFoundException(name)
+            stream
+                ?: throw ClassNotFoundException(
+                    name,
+                    IllegalStateException("Could not find class in paths: $paths"),
+                )
             val bytes = stream.use { it.readBytes() }
             return defineClass(name, bytes, 0, bytes.size)
         }
