@@ -1,5 +1,6 @@
 package org.jetbrains.kotlin.compiler.plugin.devkit
 
+import java.io.Closeable
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
 import org.jetbrains.kotlin.config.CompilerConfiguration
 
@@ -23,7 +24,7 @@ public class DevKitCompilerPluginRegistrar(
         { storage: ExtensionStorage, configuration: CompilerConfiguration ->
             method.invoke(registrar, storage, configuration)
             storage.registerDisposable {
-                loader.close()
+                (loader as? Closeable)?.close()
             }
         }
     }

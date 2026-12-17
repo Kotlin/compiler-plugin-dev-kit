@@ -42,16 +42,13 @@ public abstract class MultiReleasePluginTransform :
                     .let(::KotlinToolingVersion)
                     .let(CompilerVersionAliases::map)
             input.openDirectory { inputRoot ->
-                val version: KotlinToolingVersion
                 val paths = buildList {
-                    version =
-                        addOverlayAndDependencies(null, inputRoot, currentVersion) ?: return@default
+                    addOverlayAndDependencies(null, inputRoot, currentVersion) ?: return@default
                 }
                 return if (input.isDirectory())
-                    outputs.dir(input.name + "-mv-$version").toPath().copyFrom(paths)
+                    outputs.dir(input.name + "-mv").toPath().copyFrom(paths)
                 else {
-                    val output =
-                        outputs.file(input.name.removeSuffix(".jar") + "-mv-$version.jar").toPath()
+                    val output = outputs.file(input.name.removeSuffix(".jar") + "-mv.jar").toPath()
                     newFileSystem(output, mapOf("create" to true)).use {
                         it.rootDirectories.single().copyFrom(paths)
                     }

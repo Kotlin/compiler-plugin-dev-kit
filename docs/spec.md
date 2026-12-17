@@ -836,7 +836,7 @@ The transform:
    and every other dependency passes through.
 3. Copies the classpath roots into one artifact, in classpath order, ignoring `META-INF/kotlin/plugin`. If two roots
    have a file with the same path, the first root wins, as in a class loader.
-4. Names the output `<input name>-mv-<version>`, where `<version>` is the resolved version.
+4. Names the output `<input name>-mv`.
 
 The `apiElements`, `runtimeElements`, and `sourcesElements` variants of the non-surrogate targets (and their
 `*Published` variants) have the extra attribute `org.jetbrains.kotlin.compiler.version.fake` ([
@@ -847,11 +847,9 @@ During IDE import, [
 `IdeMultiVersionDependencyResolver`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/IdeMultiVersionDependencyResolver.kt)
 maps each dependency:
 
-- If the file of a binary dependency ends with `-mv-<version>`, the resolver sets the `sourceSetName` of its coordinates
+- If the file of a binary dependency ends with `-mv`, the resolver sets the `sourceSetName` of its coordinates
   to the target name of that version. Without it, IDEA makes one library for each GAV, and reuses one version of it in
   unrelated modules.
-- If the resolved version isn't the requested version, the suffix doesn't match, and the resolver doesn't change the
-  coordinates (known problem).
 - A project dependency that holds a multiversion jar becomes one `IdeaKotlinSourceDependency` for each source set. The version is worked out with [version resolution](#version-resolution), and the source sets are
   the ones recorded for that version, including its full `dependsOn` closure.
 - The source set names come from the producing project's `devkitIdeSourceSets` variant: a secondary variant of the

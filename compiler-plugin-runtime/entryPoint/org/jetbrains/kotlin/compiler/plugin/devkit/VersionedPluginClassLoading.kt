@@ -1,72 +1,85 @@
 package org.jetbrains.kotlin.compiler.plugin.devkit
 
-import java.net.JarURLConnection
-import java.net.URI
+import java.io.Closeable
 import java.net.URL
 import java.net.URLClassLoader
-import java.net.URLConnection
-import java.net.URLStreamHandler
 import java.nio.file.Path
+import java.util.Enumeration
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.io.path.toPath
+import kotlin.io.path.pathString
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.addOverlayAndDependencies
 import org.jetbrains.kotlin.config.KotlinCompilerVersion
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
 public object VersionedPluginClassLoading {
-    private val cache = ConcurrentHashMap<String, URLClassLoader>()
+    private val cache = ConcurrentHashMap<String, ClassLoader>()
 
-    public fun resolve(anchor: Class<*>, id: String): URLClassLoader? {
+    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
+    public fun resolve(anchor: Class<*>, id: String): URLClassLoader? =
+        resolve(anchor, id) as? URLClassLoader
+
+    public fun resolve(anchor: Class<*>, id: String): ClassLoader? {
         val parent = anchor.classLoader
         val currentVersion =
             KotlinCompilerVersion.getVersion()
                 ?.let(::KotlinToolingVersion)
                 ?.let(CompilerVersionAliases::map)
-        val urls =
-            parent
-                .getResources("META-INF/MANIFEST.MF")
-                .asSequence()
-                .mapNotNull {
-                    // Doesn't actually connect! We're only using it as a glorified jar-url parser
-                    (it.openConnection() as? JarURLConnection)?.jarFileURL
-                }
-                .asIterable()
         if (currentVersion == null) return null
-        return cache.getOrPut(id) { resolveUncached(parent, id, urls, currentVersion) }
+        return cache.getOrPut(id) { resolveUncached(parent, id, currentVersion) }
     }
 
     private fun resolveUncached(
-        parent: ClassLoader,
+        classLoader: ClassLoader,
         id: String,
-        urls: Iterable<URL>,
         currentVersion: KotlinToolingVersion,
-    ): URLClassLoader {
+    ): ClassLoader {
         val paths = buildList {
-            urls.forEach { addOverlayAndDependencies(id, it.toURI().toPath(), currentVersion) }
+            addOverlayAndDependencies(id, currentVersion) {
+                classLoader.getResources(it.pathString).asSequence().map(URL::readText)
+            }
         }
-        val urls = paths.map {
-            val url = it.toURL()
-            // Disable caching for our directory-in-jar urls so hot reloading works
-            if (url.protocol == "jar") url.withHandler(DisableCachesStreamHandler) else url
-        }
-        return PluginClassLoader(id, urls.toTypedArray(), parent.parent)
+        return PluginClassLoader(id, classLoader, paths, classLoader.parent)
     }
 
-    private class PluginClassLoader(val id: String, urls: Array<URL>, parent: ClassLoader) :
-        URLClassLoader(urls, parent) {
+    private class PluginClassLoader(
+        val id: String,
+        val classPath: ClassLoader,
+        val paths: List<Path>,
+        parent: ClassLoader,
+    ) : ClassLoader(parent), Closeable {
         override fun close() {
-            super.close()
             cache.remove(id, this)
         }
+
+        override fun findClass(name: String): Class<*> {
+            val stream = paths.firstNotNullOfOrNull {
+                classPath.getResourceAsStream(
+                    it.resolve("${name.replace('.', '/')}.class").pathString,
+                )
+            }
+            stream ?: throw ClassNotFoundException(name)
+            val bytes = stream.use { it.readBytes() }
+            return defineClass(name, bytes, 0, bytes.size)
+        }
+
+        override fun findResource(name: String): URL? = paths.firstNotNullOfOrNull {
+            classPath.getResource(it.resolve(name).pathString)
+        }
+
+        override fun findResources(name: String): Enumeration<URL> =
+            paths
+                .asSequence()
+                .flatMap {
+                    classPath.getResources(it.resolve(name).pathString).asSequence()
+                }
+                .iterator()
+                .asEnumeration()
+
+        private fun <T> Iterator<T>.asEnumeration(): Enumeration<T> =
+            object : Enumeration<T> {
+                override fun hasMoreElements(): Boolean = hasNext()
+
+                override fun nextElement(): T = next()
+            }
     }
-
-    private object DisableCachesStreamHandler : URLStreamHandler() {
-        override fun openConnection(u: URL): URLConnection =
-            u.withHandler(null).openConnection().apply { useCaches = false }
-    }
-
-    private fun Path.toURL(): URL = URI(toUri().toString() + "/").toURL()
-
-    @Suppress("DEPRECATION") // deprecated on JVM 20+, but we need to support older JVMs
-    private fun URL.withHandler(handler: URLStreamHandler?) = URL(null, toURI().toString(), handler)
 }

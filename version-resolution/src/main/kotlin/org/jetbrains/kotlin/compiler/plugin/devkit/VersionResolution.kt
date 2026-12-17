@@ -7,6 +7,7 @@ package org.jetbrains.kotlin.compiler.plugin.devkit
 import java.nio.file.FileSystems.newFileSystem
 import java.nio.file.Path
 import java.util.jar.Manifest
+import kotlin.io.path.Path
 import kotlin.io.path.div
 import kotlin.io.path.exists
 import kotlin.io.path.extension
@@ -160,6 +161,37 @@ public object VersionResolution {
         if (id == null) add(path)
         return null
     }
+
+    public fun MutableList<in Path>.addOverlayAndDependencies(
+        id: String,
+        currentVersion: KotlinToolingVersion,
+        prefix: Path = Path(""),
+        read: (Path) -> Sequence<String>,
+    ) {
+        val pluginRoot = prefix / PLUGIN_PATH / id
+        for (dependenciesFile in read(pluginRoot / DEPENDENCIES_FILE)) {
+            for (line in dependenciesFile.sanitizeLines()) {
+                val (dependency, dependencyId) = line.split("=", limit = 2)
+                val dependencyRoot = pluginRoot / DEPENDENCIES_PATH / dependency
+                if (dependencyId.isEmpty()) add(dependencyRoot)
+                else
+                    addOverlayAndDependencies(
+                        id = dependencyId,
+                        currentVersion = currentVersion,
+                        prefix = dependencyRoot,
+                        read = read,
+                    )
+            }
+        }
+        for (versionsFile in read(pluginRoot / VERSIONS_FILE)) {
+            val versions = versionsFile.sanitizeLines().map(::KotlinToolingVersion).toList()
+            val resolved = resolveVersion(currentVersion, versions) ?: continue
+            add(pluginRoot / VERSIONS_PATH / "$resolved")
+        }
+    }
+
+    private fun String.sanitizeLines(): Sequence<String> =
+        lineSequence().mapNotNull { it.trim().takeIf(String::isNotEmpty) }
 
     private fun findVersion(
         inputRoot: Path,
