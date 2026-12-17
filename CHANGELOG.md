@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Backported `PluginTypeResolver`
 - Compatibility for `DeclarationGenerationContext.typeResolver`, returning `null` on older versions
+- `useSimplifiedSourceSetLayout()`, for a flatter directory structure (#50).
 - `useLatestBootstrap(count)` adds the `count` newest bootstrap builds of the newest base version. The
   `useLatestBootstrap` property accepts the count as a number, and the DevKit's runtime libraries now register up to the
   last 5 bootstrap builds.

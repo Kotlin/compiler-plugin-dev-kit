@@ -70,6 +70,8 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
     internal val archiveOperations: ArchiveOperations =
         objects.newInstance<Injected>().archiveOperations
 
+    private var simplifiedSourceSetLayout = false
+
     private val commonMain = kotlinExtension.run { sourceSets.commonMain.get() }
     private val commonTestFixtures = kotlinExtension.sourceSets.create("commonTestFixtures")
     private val commonGenerateTests = kotlinExtension.sourceSets.create("generateTests")
@@ -282,8 +284,18 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
                         supportsJsTestInfrastructure -> GENERATE_TESTS_JS_SOURCE_SET_NAME
                         else -> GENERATE_TESTS_CLI_NON_JS_SOURCE_SET_NAME
                     }
-                kotlin.setSrcDirs(listOf("src/$sourceSetName/kotlin"))
-                resources.setSrcDirs(listOf("src/$sourceSetName/resources"))
+                kotlin.setSrcDirs(
+                    listOf(
+                        if (simplifiedSourceSetLayout) sourceSetName
+                        else "src/$sourceSetName/kotlin",
+                    ),
+                )
+                resources.setSrcDirs(
+                    listOf(
+                        if (simplifiedSourceSetLayout) "$sourceSetName/Resources"
+                        else "src/$sourceSetName/resources",
+                    ),
+                )
             }
             // Uses latest EAP, so it never has to deal with kotlin-compiler-tests-for-ide
             forceKotlinVersion(KnownVersions.kotlinVersions.last(), forIde = false)
@@ -598,6 +610,24 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
                     template()
                 }
             }
+        }
+    }
+
+    /**
+     * Opts this project into a flattened source-set layout: `commonMain` moves to `main/`,
+     * `commonTest` to `test/`, `commonTestFixtures` to `testFixtures/`, and every other source set
+     * to a directory of its own name. Test data moves with it, from `src/<name>/data` to
+     * `<directory>Data`, e.g. `testData/` or `jsTestData/`.
+     *
+     * This operation is idempotent.
+     */
+    public fun useSimplifiedSourceSetLayout() {
+        simplifiedSourceSetLayout = true
+        kotlinExtension.sourceSets.configureEach {
+            simplifiedKotlinSrcDirs(kotlin.srcDirs, name, project.projectDir)
+                ?.let(kotlin::setSrcDirs)
+            simplifiedResourceSrcDirs(resources.srcDirs, name, project.projectDir)
+                ?.let(resources::setSrcDirs)
         }
     }
 

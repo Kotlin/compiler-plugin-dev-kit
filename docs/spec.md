@@ -392,7 +392,16 @@ commas or whitespace. A boolean property counts as true only when its value is e
   sets the directory inside `META-INF/kotlin/plugin/` that holds the plugin's code, dependencies, and entry point
   runtime, so its classloaders don't see other plugins'. Only the [entry point](#entry-point) classes read it.
   - The default is `pluginId`.
-- The resources of every test source set come from `src/<sourceSetName>/data`.
+- [
+  `useSimplifiedSourceSetLayout()`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCompilerPlugin.kt)
+  enables a flattened source-set layout. `commonMain` moves to `main/`, `commonTest` to `test/`, and
+  `commonTestFixtures` to `testFixtures/`. Every other source set gets a directory of its own name, including
+  `generateTests*`.
+  - Only directories that sit at the default location are remapped, so a source set customized by hand keeps its
+    directories.
+  - It works in any call order with `versionHierarchy { }` and `testAgainst`, and it's idempotent.
+- The resources of every test source set come from `src/<sourceSetName>/data`, or from `<directory>Data` with the
+  simplified layout.
 - Supports [companion libraries](#companion-library), and "conditional" libraries through the [
   `testDataLibraries`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCompilerPlugin.kt)
   DSL:

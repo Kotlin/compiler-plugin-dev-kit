@@ -45,8 +45,6 @@ pluginDevKit {
 }
 ```
 
-[comment]: # (TODO #50 so we can suggest adding `useSimplifiedSourceSetLayout`)
-
 The pre-DevKit template sets the source set directories manually. The DevKit uses other source set names, for example
 `commonMain` instead of `main`. This code keeps the directories of the pre-DevKit template:
 
@@ -55,30 +53,28 @@ kotlin {
     sourceSets {
         commonMain {
             kotlin.setSrcDirs(listOf("src"))
+            resources.setSrcDirs(listOf("resources"))
         }
         commonTestFixtures {
             kotlin.setSrcDirs(listOf("test-fixtures"))
         }
-        commonTest {
-            kotlin.setSrcDirs(listOf("test"))
-            resources.setSrcDirs(listOf("testData"))
-        }
-        generateTests {
-            kotlin.setSrcDirs(listOf("generateTests"))
-        }
     }
+}
+
+pluginDevKit {
+    useSimplifiedSourceSetLayout()
 }
 ```
 
 As an alternative, move the files into the default source set directories:
 
-| Pre-DevKit template directory | DevKit directory                |
-|-------------------------------|---------------------------------|
-| `src`                         | `src/commonMain/kotlin`         |
-| `test-fixtures`               | `src/commonTestFixtures/kotlin` |
-| `test`                        | `src/commonTest/kotlin`         |
-| `testData`                    | `src/commonTest/data`           |
-| `generateTests`               | `src/generateTests/kotlin`      |
+| Pre-DevKit template directory | DevKit directory (default)      | DevKit directory (simplified layout) |
+|-------------------------------|---------------------------------|--------------------------------------|
+| `src`                         | `src/commonMain/kotlin`         | `main`                               |
+| `test-fixtures`               | `src/commonTestFixtures/kotlin` | `testFixtures`                       |
+| `test`                        | `src/commonTest/kotlin`         | `test`                               |
+| `testData`                    | `src/commonTest/data`           | `testData`                           |
+| `resources`                   | `src/commonMain/resources`      | `mainResources`                      |
 
 The result looks like this. Keep other configuration only if it is specific to your plugin or your build:
 
@@ -91,6 +87,7 @@ plugins {
 /* the source set configuration from above, if you keep the old directories */
 
 pluginDevKit {
+    useSimplifiedSourceSetLayout() /* if you use the simplified layout */
     testDataLibraries { /* `register`ing conditional libraries */ }
     componentRegistrar =
         "path.to.MyComponentRegistrar"

@@ -76,7 +76,8 @@ introduced the change.
    `split("2.4.0")` registers the version groups `pre240` and `post240`, named after the version with the dots removed.
    Each group becomes a source set in every source set tree: `pre240Main` and `post240Main`, `pre240TestFixtures` and
    `post240TestFixtures`, `pre240Test` and `post240Test`. Each source set reads its sources from
-   `src/<sourceSetName>/kotlin`.
+   `src/<sourceSetName>/kotlin`, or from `<sourceSetName>/` directly under the project root with
+   [`useSimplifiedSourceSetLayout()`](../spec.md#plugindevkitcompiler-pluginplugindevkitcompiler-library).
 
 3. Write the `expect` in `commonMain`, and one `actual` on each side. This example renames an API at `2.4.0`:
 
@@ -162,7 +163,8 @@ don't map to dates.
 
 Test data that an old compiler can't run, for example a test of a new language feature, can move to the versioned test
 source set. The resources of a test source set come from `src/<sourceSetName>/data`. Only the versions of the `post240`
-group run the tests from `src/post240Test/data`.
+group run the tests from `src/post240Test/data`, or from `post240TestData/` with
+[`useSimplifiedSourceSetLayout()`](../spec.md#plugindevkitcompiler-pluginplugindevkitcompiler-library).
 
 Hand-written tests and fixtures work the same way: version-specific test code goes in `src/post240Test/kotlin`, and
 fixtures in `src/post240TestFixtures/kotlin`.
