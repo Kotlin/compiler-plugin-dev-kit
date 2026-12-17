@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Deprecated
+- `addOverlayAndDependencies`, in favor of an overload that's more usable with `ClassLoader`s.
+
 ## [0.2.2] - 2026-12-17
 
 ### Added

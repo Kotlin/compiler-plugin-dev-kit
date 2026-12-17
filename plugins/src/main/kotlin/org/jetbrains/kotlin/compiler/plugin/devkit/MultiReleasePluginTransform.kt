@@ -6,7 +6,9 @@ import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.copyToRecursively
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
+import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
+import kotlin.io.path.readText
 import org.gradle.api.artifacts.transform.CacheableTransform
 import org.gradle.api.artifacts.transform.InputArtifact
 import org.gradle.api.artifacts.transform.TransformAction
@@ -42,8 +44,17 @@ public abstract class MultiReleasePluginTransform :
                     .let(::KotlinToolingVersion)
                     .let(CompilerVersionAliases::map)
             input.openDirectory { inputRoot ->
+                val id =
+                    inputRoot
+                        .resolve(PLUGIN_PATH)
+                        .takeIf { it.isDirectory() }
+                        ?.listDirectoryEntries()
+                        ?.singleOrNull()
+                        ?.name ?: return@default
                 val paths = buildList {
-                    addOverlayAndDependencies(null, inputRoot, currentVersion) ?: return@default
+                    addOverlayAndDependencies(id, currentVersion, prefix = inputRoot) {
+                        sequenceOf(it.readText())
+                    }
                 }
                 return if (input.isDirectory())
                     outputs.dir(input.name + "-mv").toPath().copyFrom(paths)

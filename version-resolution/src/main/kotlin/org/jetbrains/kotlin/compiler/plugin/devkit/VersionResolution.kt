@@ -128,6 +128,8 @@ public object VersionResolution {
             .filter { it.idePlatform == currentVersion.idePlatform && currentVersion >= it }
             .maxOrNull()
 
+    @Deprecated("Use the overload instead", level = DeprecationLevel.ERROR)
+    @Suppress("DEPRECATION_ERROR")
     public fun MutableList<in Path>.addOverlayAndDependencies(
         id: String?,
         path: Path,
