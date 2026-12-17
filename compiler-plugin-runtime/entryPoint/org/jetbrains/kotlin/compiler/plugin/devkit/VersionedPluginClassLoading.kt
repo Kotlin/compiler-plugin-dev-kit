@@ -7,7 +7,6 @@ import java.nio.file.Path
 import java.util.Enumeration
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.invariantSeparatorsPathString
-import kotlin.io.path.pathString
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.addOverlayAndDependencies
 import org.jetbrains.kotlin.config.KotlinCompilerVersion
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
@@ -57,8 +56,10 @@ public object VersionedPluginClassLoading {
 
         override fun findClass(name: String): Class<*> {
             val stream = paths.firstNotNullOfOrNull {
+                val segments = name.split(".")
+                val pkg = segments.dropLast(1).fold(it, Path::resolve)
                 classPath.getResourceAsStream(
-                    it.resolve("${name.replace('.', '/')}.class").pathString,
+                    pkg.resolve("${segments.last()}.class").invariantSeparatorsPathString,
                 )
             }
             stream
@@ -71,14 +72,20 @@ public object VersionedPluginClassLoading {
         }
 
         override fun findResource(name: String): URL? = paths.firstNotNullOfOrNull {
-            classPath.getResource(it.resolve(name).pathString)
+            classPath.getResource(
+                it.resolveInvariantSeparatorsPath(name).invariantSeparatorsPathString,
+            )
         }
 
         override fun findResources(name: String): Enumeration<URL> =
             paths
                 .asSequence()
                 .flatMap {
-                    classPath.getResources(it.resolve(name).pathString).asSequence()
+                    classPath
+                        .getResources(
+                            it.resolveInvariantSeparatorsPath(name).invariantSeparatorsPathString,
+                        )
+                        .asSequence()
                 }
                 .iterator()
                 .asEnumeration()
@@ -89,5 +96,9 @@ public object VersionedPluginClassLoading {
 
                 override fun nextElement(): T = next()
             }
+
+        private fun Path.resolveInvariantSeparatorsPath(
+            invariantSeparatorsPathString: String,
+        ): Path = invariantSeparatorsPathString.split("/").fold(this, Path::resolve)
     }
 }
