@@ -6,6 +6,7 @@ import java.net.URLClassLoader
 import java.nio.file.Path
 import java.util.Enumeration
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.pathString
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.addOverlayAndDependencies
 import org.jetbrains.kotlin.config.KotlinCompilerVersion
@@ -35,7 +36,10 @@ public object VersionedPluginClassLoading {
     ): ClassLoader {
         val paths = buildList {
             addOverlayAndDependencies(id, currentVersion) {
-                classLoader.getResources(it.pathString).asSequence().map(URL::readText)
+                classLoader
+                    .getResources(it.invariantSeparatorsPathString)
+                    .asSequence()
+                    .map(URL::readText)
             }
         }
         return PluginClassLoader(id, classLoader, paths, classLoader.parent)
