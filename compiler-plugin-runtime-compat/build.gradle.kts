@@ -24,6 +24,8 @@ pluginDevKit {
     // a cycle.
     addRuntimeDependency = false
 
+    useSimplifiedSourceSetLayout()
+
     providers.gradleProperty("kotlin.compiler.plugin.devkit.pinnedDevVersion").orNull?.let {
         testAgainst(it, forIde = false)
     }

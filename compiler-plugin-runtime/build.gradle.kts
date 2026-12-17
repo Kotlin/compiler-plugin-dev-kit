@@ -22,7 +22,7 @@ kotlin {
     sourceSets {
         entryPoint {
             dependencies { api(pluginDevKit("version-resolution")) }
-            kotlin.srcDir("src/entryPoint/kotlin")
+            kotlin.srcDir("entryPoint")
         }
     }
 }
@@ -30,6 +30,8 @@ kotlin {
 pluginDevKit {
     // This *is* compiler-plugin-runtime, so it can't depend on itself.
     addRuntimeDependency = false
+
+    useSimplifiedSourceSetLayout()
 
     providers.gradleProperty("kotlin.compiler.plugin.devkit.pinnedDevVersion").orNull?.let {
         testAgainst(it, forIde = false)

@@ -38,6 +38,8 @@ pluginDevKit {
     // This *is* compiler-plugin-runtime, so it can't depend on itself.
     addRuntimeDependency = false
 
+    useSimplifiedSourceSetLayout()
+
     // A trunk `dev` build has no for-IDE modules to resolve, unlike an `-ij` build, so the pinned
     // version is a CLI target.
     providers.gradleProperty("kotlin.compiler.plugin.devkit.pinnedDevVersion").orNull?.let {

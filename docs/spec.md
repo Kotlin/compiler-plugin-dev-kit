@@ -420,25 +420,26 @@ commas or whitespace. A boolean property counts as true only when its value is e
 
 - Has the interfaces for compiler plugin entry points:
     - [
-      `DevKitComponentRegistrar`](../compiler-plugin-runtime/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitComponentRegistrar.kt)
+      `DevKitComponentRegistrar`](../compiler-plugin-runtime/main/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitComponentRegistrar.kt)
       (mimicking `CompilerPluginRegistrar`): has `registerExtensions` only.
     - [
-      `DevKitCLP`](../compiler-plugin-runtime/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCLP.kt)
+      `DevKitCLP`](../compiler-plugin-runtime/main/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCLP.kt)
       (mimicking `CommandLineProcessor`): has `processOption` and `pluginOptions` only.
 - Each implementation must have a public no-arg constructor, because the [entry point](#entry-point) instantiates it
   with reflection (add static check [#86](https://github.com/Kotlin/compiler-plugin-dev-kit/issues/86)).
 - The interfaces have no `pluginId` and no `supportsK2`. The entry point sets `pluginId` to the plugin ID, and
   `supportsK2` to `true`.
 - [
-  `DevKitCompat.kt`](../compiler-plugin-runtime/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCompat.kt)
+  `DevKitCompat.kt`](../compiler-plugin-runtime/main/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCompat.kt)
   has compatibility functions for compiler APIs that differ between [versions](#version), for example
   `KtFakeSourceElementKind.PluginGenerated`.
 - The `entryPoint` compilation has [
-  `DevKitCompilerPluginRegistrar`](../compiler-plugin-runtime/src/entryPoint/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCompilerPluginRegistrar.kt), [
-  `DevKitCommandLineProcessor`](../compiler-plugin-runtime/src/entryPoint/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCommandLineProcessor.kt),
+  `DevKitCompilerPluginRegistrar`](../compiler-plugin-runtime/entryPoint/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCompilerPluginRegistrar.kt),
+  [
+  `DevKitCommandLineProcessor`](../compiler-plugin-runtime/entryPoint/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCommandLineProcessor.kt),
   and
   [
-  `VersionedPluginClassLoading`](../compiler-plugin-runtime/src/entryPoint/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/VersionedPluginClassLoading.kt).
+  `VersionedPluginClassLoading`](../compiler-plugin-runtime/entryPoint/org/jetbrains/kotlin/compiler/plugin/devkit/VersionedPluginClassLoading.kt).
   It compiles against the newest known [CLI version](#cli-version), so its classes can override
   `CompilerPluginRegistrar.pluginId`. The property exists only from 2.3 on. On older runtimes, the extra getter is an
   inert new method. The classes must call only compiler APIs that every [version](#version) has, because they run before
@@ -462,19 +463,19 @@ The [`compiler-plugin`](#plugindevkitcompiler-pluginplugindevkitcompiler-library
 
 The test bases are in the package
 [
-`org.jetbrains.kotlin.compiler.plugin.devkit.runners`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners):
+`org.jetbrains.kotlin.compiler.plugin.devkit.runners`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/runners):
 
 - [
-  `DevKitTest`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitTest.kt)
+  `DevKitTest`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitTest.kt)
   is the base of every other DevKit test base:
     - Its constructors take configuration lambdas as a `vararg`, alongside other arguments like `targetBackend` or an
       `AbstractKotlinCompilerTest` to wrap
     - Every test gets the [version classifier](#classified-dumps), [
-      `firIdenticalCompat()`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitTestCompat.kt),
+      `firIdenticalCompat()`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitTestCompat.kt),
       [
-      `configureDefaultTestDataLibraries()`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/services/TestDataLibrariesProvider.kt),
+      `configureDefaultTestDataLibraries()`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/services/TestDataLibrariesProvider.kt),
       and [
-      `DevKitTestConfigurator`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/services/DevKitTestConfigurator.kt).
+      `DevKitTestConfigurator`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/services/DevKitTestConfigurator.kt).
     - It reads the standard library paths from the system properties that the `<target>Test` task sets.
     - `configure(builder)` is final. A subclass adds configuration through the constructor or the protected `configure`
       functions.
@@ -486,31 +487,31 @@ The test bases are in the package
     - These defaults match
       the [compiler-plugin-template](https://github.com/Kotlin/compiler-plugin-template/tree/devkit).
 
-| Runner                                                                                                                                                    | Base                                                                                                                                                                                        | Default directives                                                    |
-|-----------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
-| [`DevKitJvmBoxTest`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJvmBoxTest.kt)               | [`BackportedFirBlackBoxCodegenTestSpecBase`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/BackportedFirBlackBoxCodegenTestSpecBase.kt) | `DUMP_IR`, `FIR_DUMP`, `FULL_JDK`, `IGNORE_DEXING`                    |
-| [`DevKitJvmDiagnosticTest`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJvmDiagnosticTest.kt) | [`BackportedFirPhasedDiagnosticTest`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/BackportedFirPhasedDiagnosticTest.kt)               | `FIR_DUMP`, `DISABLE_GENERATED_FIR_TAGS`, `FULL_JDK`, `IGNORE_DEXING` |
-| [`DevKitJsBoxTest`](../compiler-plugin-test/src/jsMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJsBoxTest.kt)                     | [`MultiVersionJsTest`](../compiler-plugin-test/src/jsMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJsBoxTest.kt)                                                    | `DUMP_IR`, `FIR_DUMP`                                                 |
-| [`DevKitJsDiagnosticTest`](../compiler-plugin-test/src/jsMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJsDiagnosticTest.kt)       | [`BackportedJsDiagnosticWithBackendTestBase`](../compiler-plugin-test/src/jsMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/BackportedJsDiagnosticTest.kt)                  | `FIR_DUMP`, `DISABLE_GENERATED_FIR_TAGS`                              |
+| Runner                                                                                                                                   | Base                                                                                                                                                                       | Default directives                                                    |
+|------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`DevKitJvmBoxTest`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJvmBoxTest.kt)               | [`BackportedFirBlackBoxCodegenTestSpecBase`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/runners/BackportedFirBlackBoxCodegenTestSpecBase.kt) | `DUMP_IR`, `FIR_DUMP`, `FULL_JDK`, `IGNORE_DEXING`                    |
+| [`DevKitJvmDiagnosticTest`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJvmDiagnosticTest.kt) | [`BackportedFirPhasedDiagnosticTest`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/runners/BackportedFirPhasedDiagnosticTest.kt)               | `FIR_DUMP`, `DISABLE_GENERATED_FIR_TAGS`, `FULL_JDK`, `IGNORE_DEXING` |
+| [`DevKitJsBoxTest`](../compiler-plugin-test/jsMain/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJsBoxTest.kt)               | [`MultiVersionJsTest`](../compiler-plugin-test/jsMain/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJsBoxTest.kt)                                              | `DUMP_IR`, `FIR_DUMP`                                                 |
+| [`DevKitJsDiagnosticTest`](../compiler-plugin-test/jsMain/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJsDiagnosticTest.kt) | [`BackportedJsDiagnosticWithBackendTestBase`](../compiler-plugin-test/jsMain/org/jetbrains/kotlin/compiler/plugin/devkit/runners/BackportedJsDiagnosticTest.kt)            | `FIR_DUMP`, `DISABLE_GENERATED_FIR_TAGS`                              |
 
 #### Services
 
 The services are in the package
 [
-`org.jetbrains.kotlin.compiler.plugin.devkit.services`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/services):
+`org.jetbrains.kotlin.compiler.plugin.devkit.services`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/services):
 
 - [
-  `configurePlugin(registrar)`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/services/ExtensionRegistrarConfigurator.kt)
+  `configurePlugin(registrar)`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/services/ExtensionRegistrarConfigurator.kt)
   registers the extensions of a `DevKitComponentRegistrar`.
 - [
-  `configureTestDataLibrary(library) { module -> condition }`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/services/TestDataLibrariesProvider.kt)
+  `configureTestDataLibrary(library) { module -> condition }`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/services/TestDataLibrariesProvider.kt)
   adds a `TestDataLibrary` to the compile and runtime classpaths of the modules that match.
 - [
-  `DevKitTestConfigurator`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/services/DevKitTestConfigurator.kt)
+  `DevKitTestConfigurator`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/services/DevKitTestConfigurator.kt)
   skips JS tests if [
-  `TEST_COMPILER_VERSION`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/services/DevKitTestConfigurator.kt)
+  `TEST_COMPILER_VERSION`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/services/DevKitTestConfigurator.kt)
   is lower than [
-  `BUILD_COMPILER_VERSION`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/services/DevKitTestConfigurator.kt),
+  `BUILD_COMPILER_VERSION`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/services/DevKitTestConfigurator.kt),
   because KLIBs aren't forward compatible. `TEST_COMPILER_VERSION` is the version of the test task.
   `BUILD_COMPILER_VERSION` is
   [
@@ -519,22 +520,22 @@ The services are in the package
 #### Version compatibility
 
 - [
-  `DevKitTestCompat.kt`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitTestCompat.kt)
+  `DevKitTestCompat.kt`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitTestCompat.kt)
   has compatibility declarations for test framework APIs that differ between [versions](#version).
 
 #### JS-only code
 
-[`src/jsMain`](../compiler-plugin-test/src/jsMain) compiles only for [CLI versions](#cli-version) from `2.3.0` on. It
+[`jsMain`](../compiler-plugin-test/jsMain) compiles only for [CLI versions](#cli-version) from `2.3.0` on. It
 has the JS runners: [
-`BackportedJsTest`](../compiler-plugin-test/src/jsMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/BackportedJsTest.kt),
+`BackportedJsTest`](../compiler-plugin-test/jsMain/org/jetbrains/kotlin/compiler/plugin/devkit/runners/BackportedJsTest.kt),
 [
-`MultiVersionJsTest`](../compiler-plugin-test/src/jsMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJsBoxTest.kt),
+`MultiVersionJsTest`](../compiler-plugin-test/jsMain/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJsBoxTest.kt),
 [
-`BackportedJsDiagnosticWithBackendTestBase`](../compiler-plugin-test/src/jsMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/BackportedJsDiagnosticTest.kt),
+`BackportedJsDiagnosticWithBackendTestBase`](../compiler-plugin-test/jsMain/org/jetbrains/kotlin/compiler/plugin/devkit/runners/BackportedJsDiagnosticTest.kt),
 [
-`DevKitJsBoxTest`](../compiler-plugin-test/src/jsMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJsBoxTest.kt),
+`DevKitJsBoxTest`](../compiler-plugin-test/jsMain/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJsBoxTest.kt),
 and [
-`DevKitJsDiagnosticTest`](../compiler-plugin-test/src/jsMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJsDiagnosticTest.kt).
+`DevKitJsDiagnosticTest`](../compiler-plugin-test/jsMain/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitJsDiagnosticTest.kt).
 
 IDE versions get no JS tests. The IDE uses only the JVM backend (for `Evaluate Expression`/`Show Kotlin Bytecode`), and
 Analysis API tests cover JS diagnostics better than compiler tests.
@@ -549,18 +550,18 @@ justifies the ambiguity and fixed-classifier rules.
 The model:
 
 - [
-  `TestDumpRoot`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/TestDumpDirectives.kt):
+  `TestDumpRoot`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/TestDumpDirectives.kt):
   one dimension of classifiers, for example `version`. `calculateClassifiers()` lists its classifiers.
 - [
-  `TestDumpClassifier`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/TestDumpDirectives.kt):
+  `TestDumpClassifier`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/TestDumpDirectives.kt):
   one value of a root. Its `extension` is its part of the file name. Its `compatibleWith` is the classifier to fall back
   to, or `null` to fall back to no classifier of this root. The `compatibleWith` chain must have no cycles. So the
   classifiers of each root form a tree.
 - [
-  `SingleTestDumpClassifier`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/TestDumpDirectives.kt):
+  `SingleTestDumpClassifier`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/TestDumpDirectives.kt):
   a root with one classifier.
 - [
-  `TestDumpRoot.fixedClassifiers(directives)`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/TestDumpDirectives.kt):
+  `TestDumpRoot.fixedClassifiers(directives)`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/TestDumpDirectives.kt):
   limits a root to some of its classifiers. A classifier collapses along its `compatibleWith` chain to the first fixed
   classifier, and the test always needs the file of that classifier. If the chain has no fixed classifier, the file name
   gets no classifier of this root.
@@ -569,7 +570,7 @@ The model:
   the file name, not the fallback.
 
 The directives of [
-`TestDumpDirectives`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/TestDumpDirectives.kt):
+`TestDumpDirectives`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/TestDumpDirectives.kt):
 
 - `DUMP_CLASSIFIER`: the classifiers of a test. Only the test configuration can set it, not a test data file. It must
   have the whole `compatibleWith` chain of each classifier.
@@ -579,12 +580,12 @@ The directives of [
   `.fir.txt` becomes `.fir.patch`.
 
 The DevKit dump handlers, [
-`BackportedFirDumpHandler`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/handlers/BackportedFirDumpHandler.kt)
+`BackportedFirDumpHandler`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/handlers/BackportedFirDumpHandler.kt)
 and [
-`BackportedIrTextDumpHandler`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/handlers/BackportedIrTextDumpHandler.kt),
+`BackportedIrTextDumpHandler`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/handlers/BackportedIrTextDumpHandler.kt),
 check their dumps with
 [
-`assertEqualsToDump`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/TestDumpDirectives.kt).
+`assertEqualsToDump`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/TestDumpDirectives.kt).
 `assertEqualsToDump` uses two files:
 
 - The fully classified file has all classifiers of the test.
@@ -600,7 +601,7 @@ The first rule that matches applies:
 2. If the dump is the same as the fallback file, and no classifier is fixed, the fully classified file must not exist.
 3. Otherwise, the dump must be the same as the fully classified file.
 
-The [version classifier](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/VersionClassifier.kt):
+The [version classifier](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/VersionClassifier.kt):
 
 - [
   `classifiedDumpVersions`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCompilerPlugin.kt)
@@ -615,7 +616,7 @@ The [version classifier](../compiler-plugin-test/src/commonMain/kotlin/org/jetbr
 - A classifier falls back to the classifier of the next higher version. The highest version writes directly to the
   unclassified dump.
 - [
-  `DevKitTest`](../compiler-plugin-test/src/commonMain/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitTest.kt)
+  `DevKitTest`](../compiler-plugin-test/main/org/jetbrains/kotlin/compiler/plugin/devkit/runners/DevKitTest.kt)
   sets `DUMP_CLASSIFIER` to the chain of the version of the current compiler. Every version runs its own tests, so every
   classifier in the chain has a test runner that writes its file directly.
 
@@ -637,15 +638,16 @@ package.
 
 Typealiases in `org.jetbrains.kotlin.test.builders` give every version both
   [
-  `NonGroupingPhaseTestConfigurationBuilder`](../compiler-plugin-test-compat/src/preNonGroupingPhaseTestConfigurationBuilderMain/kotlin/org/jetbrains/kotlin/test/builders/NonGroupingPhaseTestConfigurationBuilder.kt)
+  `NonGroupingPhaseTestConfigurationBuilder`](../compiler-plugin-test-compat/preNonGroupingPhaseTestConfigurationBuilderMain/org/jetbrains/kotlin/test/builders/NonGroupingPhaseTestConfigurationBuilder.kt)
   and
   [
-  `NonGroupingStageTestConfigurationBuilder`](../compiler-plugin-test-compat/src/preNonGroupingStageTestConfigurationBuilderMain/kotlin/org/jetbrains/kotlin/test/builders/NonGroupingStageTestConfigurationBuilder.kt).
+  `NonGroupingStageTestConfigurationBuilder`](../compiler-plugin-test-compat/preNonGroupingStageTestConfigurationBuilderMain/org/jetbrains/kotlin/test/builders/NonGroupingStageTestConfigurationBuilder.kt).
     - They exist for the IDE: `expect/actual` with `TestConfigurationBuilder` confuses the IDE, because the IDE
       immediately expands a `typealias` to a different class in each version. With these type aliases, the expanded type
       is then re-expanded into the proper `TestConfigurationBuilder` for this version. This also helps in CLI by allowing all versions to use `NonGrouping*` to refer to `TestConfigurationBuilder`
 
-A typealias in `org.jetbrains.kotlin.test.services` gives the 2.2.0 [IDE versions](#ide-version) the [`TestPhase`](../compiler-plugin-test-compat/src/preTestPhaseMain/kotlin/org/jetbrains/kotlin/test/services/TestPhase.kt)
+A typealias in `org.jetbrains.kotlin.test.services` gives the 2.2.0 [IDE versions](#ide-version) the
+[`TestPhase`](../compiler-plugin-test-compat/preTestPhaseMain/org/jetbrains/kotlin/test/services/TestPhase.kt)
   name, which their compiler spells `TestPhaseLabel`.
 
 ### `compiler-plugin-test-generator`
@@ -877,7 +879,7 @@ On the first call to `registerExtensions`, `processOption`, or `pluginOptions`, 
 2. `DevKitEntryPoint` loads `DevKitCompilerPluginRegistrar` or `DevKitCommandLineProcessor` from that class loader, with
    the classloader isolation ID.
 3. The DevKit class calls [
-   `VersionedPluginClassLoading.resolve`](../compiler-plugin-runtime/src/entryPoint/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/VersionedPluginClassLoading.kt)
+   `VersionedPluginClassLoading.resolve`](../compiler-plugin-runtime/entryPoint/org/jetbrains/kotlin/compiler/plugin/devkit/VersionedPluginClassLoading.kt)
    with the classloader isolation ID. `resolve` finds the current version (see below), and the URLs of the class loader.
    For a class loader that isn't a `URLClassLoader`, it calls a public `getUrls()` method with reflection. The IntelliJ
    `UrlClassLoader` has one.
