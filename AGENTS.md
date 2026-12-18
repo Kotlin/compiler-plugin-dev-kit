@@ -151,7 +151,9 @@ Version *removal* works the same way in reverse.
 
 Each DevKit module publishes one un-suffixed GAV, named after the project. The first registered version no longer
 affects the publications; `dumpArtifacts` is needed only when a publication's artifact set changes. The DevKit
-suppresses KGP's automatic KMP publications — the extra property its plugin sets, removing KGP's root publication when
-`maven-publish` applied earlier, and the settings-phase `beforeProject` in `settings.gradle.kts`, which the artifacts
-validator needs because it records publications at creation. Don't re-enable those publications or remove that settings
-hook.
+suppresses KGP's automatic KMP publications with the `kotlin.internal.mpp.createDefaultMultiplatformPublications`
+property, which it sets before applying `kotlin("multiplatform")` itself. **A module script that keeps a
+`kotlin("multiplatform")` line must list the DevKit plugin first**: with the DevKit plugin second, KGP applies
+before it, creates the root publication first — this repo's settings plugin applies testkit to every project, so
+`maven-publish` is already applied then — and the artifacts validator records that publication at creation, before
+the DevKit removes it. Don't re-enable KGP's publications.

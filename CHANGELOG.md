@@ -20,6 +20,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   attribute gets a version-matched sources jar through the same artifact transform as the classes, with each source
   at the path of the class it belongs to.
 
+### Changed
+
+- KGP's automatic `kotlinMultiplatform` publication can no longer be created at all: the DevKit sets
+  `kotlin.internal.mpp.createDefaultMultiplatformPublications` before it applies `kotlin("multiplatform")`
+  itself, so KGP never reads the property unset, however early `maven-publish` applies. A build whose
+  script applies `kotlin("multiplatform")` before the DevKit plugin while `maven-publish` is already
+  applied — the settings plugin's testkit applies it to every project — is the one exception: KGP
+  creates its publication before the DevKit applies, and the DevKit removes it, with a warning,
+  because tools that inspect publications when they are created see the removed one. Such a build
+  must list the DevKit plugin first.
+
 ### Removed
 
 - The version-suffixed publications, for example `compiler-plugin-runtime-k2220_beta1` (#92). Each DevKit module now
