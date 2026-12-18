@@ -149,5 +149,9 @@ for build in . version-resolution; do ./gradlew --project-dir $build dumpArtifac
 
 Version *removal* works the same way in reverse.
 
-The publications of `compiler-plugin-runtime` and `compiler-plugin-test` have the name of the first registered target,
-for example `compiler-plugin-runtime-k2220_beta1`. If the first registered version changes, run `dumpArtifacts`.
+Each DevKit module publishes one un-suffixed GAV, named after the project. The first registered version no longer
+affects the publications; `dumpArtifacts` is needed only when a publication's artifact set changes. The DevKit
+suppresses KGP's automatic KMP publications — the extra property its plugin sets, removing KGP's root publication when
+`maven-publish` applied earlier, and the settings-phase `beforeProject` in `settings.gradle.kts`, which the artifacts
+validator needs because it records publications at creation. Don't re-enable those publications or remove that settings
+hook.
