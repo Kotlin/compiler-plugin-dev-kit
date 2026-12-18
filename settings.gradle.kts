@@ -12,6 +12,20 @@ plugins {
     id("org.jetbrains.kotlinx.artifacts-validator-plugin") version "0.0.2"
 }
 
+// The DevKit plugin sets the same property when it applies, but that is too late to stop KGP from
+// creating the root `kotlinMultiplatform` publication: the testkit plugin applied by the settings
+// plugin above already applied `maven-publish`, so KGP reads the property while
+// `kotlin("multiplatform")` applies, before any build script plugin runs. Removing the publication
+// later (see DevKitPublication.kt) is enough for publishing, but the artifacts validator captures
+// publications when they are created, so it would keep listing the removed one. This build has no
+// other Kotlin multiplatform projects, so the property is safe to set on all of them.
+gradle.beforeProject {
+    extensions.extraProperties.set(
+        "kotlin.internal.mpp.createDefaultMultiplatformPublications",
+        "false",
+    )
+}
+
 dependencyResolutionManagement {
     includeBuild("version-resolution")
     versionCatalogs {
