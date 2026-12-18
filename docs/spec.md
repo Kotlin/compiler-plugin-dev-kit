@@ -386,18 +386,17 @@ commas or whitespace. A boolean property counts as true only when its value is e
       configuration, and `runtimeElements` extends its `implementation` and `runtimeOnly` configurations. Project
       dependencies appear in their Gradle-native coordinates, `group:projectName:version`.
     - KGP would also publish a root `kotlinMultiplatform` publication under the same coordinates, whose plain jar is
-      a near-empty multiplatform metadata jar. The DevKit suppresses it in layers, because KGP's publishing setup
-      runs while `kotlin("multiplatform")` applies, waits only for `maven-publish`, and memoizes the
-      `kotlin.internal.mpp.createDefaultMultiplatformPublications` property:
-        - The DevKit sets that property to `false` when it applies. That is enough when `maven-publish` applies
-          after the DevKit.
-        - When `maven-publish` applies before the DevKit (for example through
-          [functional-test-publishing](#settings-plugin)), KGP has already created the root publication, so the DevKit
-          removes it and disables the tasks that `maven-publish` registered for it.
-        - A build that must prevent the creation outright sets the property in the settings phase, before any build
-          script plugin can apply. This repo does, in [`settings.gradle.kts`](../settings.gradle.kts), because its
-          artifacts validator records each publication when it is created, so a later removal would leave a stale
-          entry.
+      a near-empty multiplatform metadata jar. The DevKit prevents it: it sets the
+      `kotlin.internal.mpp.createDefaultMultiplatformPublications` property to `false` before it applies
+      `kotlin("multiplatform")` itself. KGP's publishing setup runs while `kotlin("multiplatform")` applies, waits
+      only for `maven-publish`, and memoizes the property, so it reads the value the DevKit set, however early
+      `maven-publish` applies. Only a build script that applies `kotlin("multiplatform")` before the DevKit plugin
+      defeats that: KGP then creates the root publication before the DevKit applies, and the DevKit removes it, with
+      a warning — tools that inspect publications when they are created, like an artifacts validator, have already
+      seen the removed one. A build that applies `maven-publish` before the build script, for example through
+      [functional-test-publishing](#settings-plugin), must apply the DevKit plugin before `kotlin("multiplatform")`,
+      or not apply `kotlin("multiplatform")` at all: the DevKit applies it, and a plugins-block request after the
+      DevKit plugin is a no-op that only enables the `kotlin { }` accessors.
 - Generates tests into [
   `generatedTestsDir`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCompilerPlugin.kt),
   default `build/test-gen`:
