@@ -172,8 +172,8 @@ commas or whitespace. A boolean property counts as true only when its value is e
       problem, [#70](https://github.com/Kotlin/compiler-plugin-dev-kit/issues/70)).
     - The bounds also set the manifest attributes `Kotlin-Compiler-Plugin-Since-Build` and
       `Kotlin-Compiler-Plugin-Until-Build` of the
-      [surrogate jar](#plugindevkitcompiler-pluginplugindevkitcompiler-library). `Until-Build` is `<max>.*`, so the jar
-      supports every build of that series.
+      [multi-version jar](#plugindevkitcompiler-pluginplugindevkitcompiler-library). `Until-Build` is `<max>.*`, so
+      the jar supports every build of that series.
     - The function also adds Android Studio builds. Android Studio uses a stable IntelliJ IDEA release as its base.
 - [`useLatestDev`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitPropertiesDsl.kt)/[
   `useLatestBootstrap`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitPropertiesDsl.kt)
@@ -314,8 +314,6 @@ commas or whitespace. A boolean property counts as true only when its value is e
     - The test run registers a `<targetName>Test` task, and passes it to KGP's `KotlinTestsRegistry`. So `allTests`
       aggregates the test tasks, and `check` runs them.
     - A lifecycle `defaultTest` task runs the test task of the `defaultTestVersion`.
-    - With `compiler-plugin`, the published POM declares no dependencies. With `compiler-library`, the published POM
-      declares the dependencies of the `main` compilation of the surrogate target.
     - The compilations have resources and Java support (TODO: Java support has little use here, and possibly the
       versions can't share Java sources).
     - For IDE import, each source set gets the highest version that it supports. The
@@ -352,15 +350,48 @@ commas or whitespace. A boolean property counts as true only when its value is e
             - `preDev(2, 5, 20)` matches `2.5.0` alone
     - `versionHierarchy { }` applies the groups to the `main`, `testFixtures`, and `test` source set trees. So versions
       share test fixtures and tests exactly like main code.
-- Publishes everything in one jar with a "surrogate target":
-    - The surrogate target is the first registered target. Its jar and its publications get the classes of all versions
-      in `META-INF/kotlin/plugin/<classloader-id>/versions/`.
+- Publishes everything in one jar, and owns the publication of that jar:
+    - No `DevKitTarget` is publishable, so KGP creates no publication for any of them. The first registered target
+      only hosts what the rest of the model needs once per project: the `entryPoint` compilation, the `main`
+      compilation that the publication and the IDE import read from, and the IDE import resolver registration.
+    - The project's `jar` task assembles the multi-version jar: the [entry point](#entry-point) classes at the root,
+      and the classes of all versions in `META-INF/kotlin/plugin/<classloader-id>/versions/`. `assemble` builds it.
     - The manifest has the `Kotlin-Compiler-Plugin-Multi-Release` attribute. For IDE support, it also has
       `Kotlin-Compiler-Plugin-Since-Build` and `Kotlin-Compiler-Plugin-Until-Build`.
-    - The DevKit generates the [entry point classes](#entry-point) into a separate `entry-point` compilation of the
-      surrogate target.
     - The jar also includes an index of `dependencies` and `versions`, stored as `dependencies.txt` and `versions.txt`
       in `META-INF/kotlin/plugin/<classloader-id>/`. The index is used when [loading the plugin at runtime](#in-the-compiler-plugin-loading)
+    - The `mainSourcesJar` task assembles the `-sources` jar from the source sets of the first registered target's
+      `main` compilation.
+    - Three consumable configurations expose the jars, both to in-project consumers (see
+      [In Gradle: artifact transform](#in-gradle-artifact-transform)) and to publishing. `apiElements` and
+      `runtimeElements` differ only in `Usage` (`java-api` and `java-runtime`), and otherwise carry the attributes of
+      a plain JVM library: `Category=library`, `LibraryElements=jar`, `TargetJvmEnvironment=standard-jvm`, and
+      `KotlinPlatformType=jvm`. `sourcesElements` has `Category=documentation` and `DocsType=sources` instead.
+      `apiElements` and `runtimeElements` carry the multi-version jar; `sourcesElements` carries the sources jar.
+    - An adhoc software component collects the three configurations — `apiElements` maps to the `compile` Maven
+      scope, `runtimeElements` to `runtime`, and `sourcesElements` to none — and when `maven-publish` applies, the
+      DevKit creates one `MavenPublication` (named `maven`) from it. The coordinates are the defaults, so the
+      artifactId is the project name, with no version suffix. The publication carries the multi-version jar, the
+      sources jar, the POM, and the Gradle Module Metadata, which lists the three configurations directly, with no
+      `availableAt` indirection and no `kotlin-tooling-metadata.json`. The plain jar contains the classes, so
+      non-Gradle consumers resolve a working jar (#100).
+    - With `compiler-plugin`, the published POM declares no dependencies. With `compiler-library`, it declares the
+      dependencies of the `main` compilation of the first registered target: `apiElements` extends its `api`
+      configuration, and `runtimeElements` extends its `implementation` and `runtimeOnly` configurations. Project
+      dependencies appear in their Gradle-native coordinates, `group:projectName:version`.
+    - KGP would also publish a root `kotlinMultiplatform` publication under the same coordinates, whose plain jar is
+      a near-empty multiplatform metadata jar. The DevKit suppresses it in layers, because KGP's publishing setup
+      runs while `kotlin("multiplatform")` applies, waits only for `maven-publish`, and memoizes the
+      `kotlin.internal.mpp.createDefaultMultiplatformPublications` property:
+        - The DevKit sets that property to `false` when it applies. That is enough when `maven-publish` applies
+          after the DevKit.
+        - When `maven-publish` applies before the DevKit (for example through
+          [functional-test-publishing](#settings-plugin)), KGP has already created the root publication, so the DevKit
+          removes it and disables the tasks that `maven-publish` registered for it.
+        - A build that must prevent the creation outright sets the property in the settings phase, before any build
+          script plugin can apply. This repo does, in [`settings.gradle.kts`](../settings.gradle.kts), because its
+          artifacts validator records each publication when it is created, so a later removal would leave a stale
+          entry.
 - Generates tests into [
   `generatedTestsDir`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitCompilerPlugin.kt),
   default `build/test-gen`:
@@ -838,10 +869,11 @@ The transform:
    have a file with the same path, the first root wins, as in a class loader.
 4. Names the output `<input name>-mv`.
 
-The `apiElements`, `runtimeElements`, and `sourcesElements` variants of the non-surrogate targets (and their
-`*Published` variants) have the extra attribute `org.jetbrains.kotlin.compiler.version.fake` ([
+The `apiElements`, `runtimeElements`, and `sourcesElements` configurations of every target (and their `*Published`
+variants) have the extra attribute `org.jetbrains.kotlin.compiler.version.fake` ([
 `FakeKotlinCompilerVersion`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/KotlinCompilerVersion.kt)).
-Gradle prefers a variant without an extra attribute, so it selects the surrogate target (TODO disable them instead).
+Gradle prefers a variant without an extra attribute, so it selects the project-level configurations (TODO disable the
+per-target configurations instead).
 
 During IDE import, [
 `IdeMultiVersionDependencyResolver`](../plugins/src/main/kotlin/org/jetbrains/kotlin/compiler/plugin/devkit/IdeMultiVersionDependencyResolver.kt)
@@ -852,16 +884,21 @@ maps each dependency:
   unrelated modules.
 - A project dependency that holds a multiversion jar becomes one `IdeaKotlinSourceDependency` for each source set. The version is worked out with [version resolution](#version-resolution), and the source sets are
   the ones recorded for that version, including its full `dependsOn` closure.
-- The source set names come from the producing project's `devkitIdeSourceSets` variant: a secondary variant of the
-  surrogate target's `apiElements`, with a `Usage` attribute that no real resolution requests, whose artifact is the
-  `writeMultiVersionSourceSets` output. That task writes one plain file per version, holding the source set list.
+- The source set names come from the producing project's `devkitIdeSourceSets` configuration: a dedicated consumable
+  configuration, not a variant of the published ones, whose `Usage` attribute no other resolution requests. IDE import
+  selects it by declaring that `Usage` on its own classpath configuration: dependency resolution matches variants by
+  the consumer configuration's attributes, while an artifact view's attribute override filters only the file-level
+  variants of the already selected one. The artifact is the `writeMultiVersionSourceSets` output. That task writes
+  one plain file per version, holding the source set list. For a `compiler-library`, the configuration extends the
+  `api` configuration of the `main` compilation of the first registered target, so resolution also reaches transitive
+  DevKit projects.
 - The resolver also implements `IdeDependencyResolver.WithBuildDependencies`: IDE import and `resolveIdeDependencies`
   run the producing projects' `writeMultiVersionSourceSets` tasks before the resolvers.
 
 ### In the compiler: plugin loading
 
 For a `compiler-plugin`, the `generateEntryPointSource` task generates the file
-`<generatedClassesPackage>/DevKitEntryPoint.kt` in the `entryPoint` compilation of the surrogate target, from
+`<generatedClassesPackage>/DevKitEntryPoint.kt` in the `entryPoint` compilation of the first registered target, from
 [
 `DevKitEntryPoint.template.kt`](../plugins/src/main/resources/META-INF/org/jetbrains/kotlin/compiler/plugin/devkit/DevKitEntryPoint.template.kt).
 

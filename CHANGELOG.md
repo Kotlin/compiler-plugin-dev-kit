@@ -12,6 +12,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Removed
+
+- The version-suffixed publications, for example `compiler-plugin-runtime-k2220_beta1` (#92). Each DevKit module now
+  publishes one un-suffixed publication, named after the project. Consumers of the suffixed coordinates must switch
+  to the un-suffixed ones, which now contain the classes; published POMs declare project dependencies in the
+  un-suffixed coordinates too.
+- KGP's root multiplatform publication and its `metadataApiElements` variant: a KMP consumer can no longer resolve
+  the DevKit artifacts from a `common` source set, and must resolve from a JVM or a DevKit target, as the DevKit's
+  own consumer flow does. `kotlin-tooling-metadata.json` is no longer published.
+
+### Fixed
+
+- The plain jar of every DevKit module is the multi-version jar with the classes of every supported Kotlin version,
+  so non-Gradle consumers — Maven, IDEs, plain classpaths — resolve a working jar instead of a near-empty
+  multiplatform metadata jar (#100). The jar name now matches the published Gradle Module Metadata, which could
+  never be fixed by unsetting the version suffix on KGP's publication: the metadata jar then collided with the plugin
+  jar in Gradle's artifact cache and broke hot reloading. The DevKit owns the publication now, so both jars are one.
+
 ## [0.2.3] - 2026-12-17
 
 ### Deprecated
