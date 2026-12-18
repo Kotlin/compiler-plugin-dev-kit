@@ -149,5 +149,11 @@ for build in . version-resolution; do ./gradlew --project-dir $build dumpArtifac
 
 Version *removal* works the same way in reverse.
 
-The publications of `compiler-plugin-runtime` and `compiler-plugin-test` have the name of the first registered target,
-for example `compiler-plugin-runtime-k2220_beta1`. If the first registered version changes, run `dumpArtifacts`.
+Each DevKit module publishes one un-suffixed GAV, named after the project. The first registered version no longer
+affects the publications; `dumpArtifacts` is needed only when a publication's artifact set changes. The DevKit
+suppresses KGP's automatic KMP publications with the `kotlin.internal.mpp.createDefaultMultiplatformPublications`
+property, which it sets before applying `kotlin("multiplatform")` itself. **A module script that keeps a
+`kotlin("multiplatform")` line must list the DevKit plugin first**: with the DevKit plugin second, KGP applies
+before it, creates the root publication first — this repo's settings plugin applies testkit to every project, so
+`maven-publish` is already applied then — and the artifacts validator records that publication at creation, before
+the DevKit removes it. Don't re-enable KGP's publications.
