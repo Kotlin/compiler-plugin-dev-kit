@@ -22,6 +22,7 @@ import org.gradle.api.component.SoftwareComponentFactory
 import org.gradle.api.file.ArchiveOperations
 import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.DuplicatesStrategy
 import org.gradle.api.file.FileCollection
 import org.gradle.api.java.archives.internal.DefaultManifest
 import org.gradle.api.plugins.BasePlugin
@@ -250,6 +251,11 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
             outputDir.set(layout.buildDirectory.dir("jarIndex"))
         }
 
+    private val writeSourcesJarIndex: TaskProvider<WriteJarIndex> =
+        tasks.register<WriteJarIndex>("writeSourcesJarIndex") {
+            outputDir.set(layout.buildDirectory.dir("sourcesJarIndex"))
+        }
+
     private val ideSourceSetsConfiguration =
         configurations.resolvable("devkitIdeSourceSetsClasspath") {
             // Standard JVM attributes
@@ -360,6 +366,9 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
             isPreserveFileTimestamps = false
             isReproducibleFileOrder = true
             archiveClassifier.set("sources")
+            // The entry point classes sit at the root of the classes jar, at their package
+            // paths, so their sources sit at the root of the sources jar the same way.
+            from(entryPointCompilation.defaultSourceSet.kotlin.sourceDirectories)
             includeSources(firstTarget.mainCompilation)
         }
 
@@ -1039,6 +1048,25 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
                     from(mainCompilation.output.allOutputs)
                 }
             }
+            mainSourcesJar {
+                into(classLoaderId.map { "$PLUGIN_PATH/$it/$VERSIONS_PATH/$version" }) {
+                    // The sources of this version, by package path like the classes nested next to
+                    // them, so a resolved version's sources match the classes resolved with it.
+                    // The source sets are read lazily, because the version hierarchy adds branch
+                    // source sets while the build script runs, after this.
+                    from(
+                        provider {
+                            mainCompilation.allKotlinSourceSets
+                                .flatMap { sourceSet -> sourceSet.kotlin.srcDirs.toList() }
+                                .sorted()
+                        },
+                    ) {
+                        // Within one version, only an expect and its actual can share a path; the
+                        // first one wins, deterministically by the sorted directory order.
+                        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+                    }
+                }
+            }
         }
         writeJarIndex {
             versions.addAll(provider { testAgainst.map { "${it.version}" } })
@@ -1046,6 +1074,17 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
         mainJar {
             into(classLoaderId.map { "$PLUGIN_PATH/$it" }) {
                 from(writeJarIndex)
+            }
+        }
+        // The sources jar carries no dependency sources: every dependency publishes its own.
+        // The index still writes `dependencies.txt` empty, because the transform reads the file
+        // even for the sources jar.
+        writeSourcesJarIndex {
+            versions.addAll(provider { testAgainst.map { "${it.version}" } })
+        }
+        mainSourcesJar {
+            into(classLoaderId.map { "$PLUGIN_PATH/$it" }) {
+                from(writeSourcesJarIndex)
             }
         }
     }

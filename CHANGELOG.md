@@ -12,6 +12,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The published `-sources` jar now contains the sources of every version: the first registered version's sources and
+  the entry-point sources at the root of the jar, and each version's sources under
+  `META-INF/kotlin/plugin/<classloader-id>/versions/`. A consumer that resolves sources with the compiler-version
+  attribute gets a version-matched sources jar through the same artifact transform as the classes, with each source
+  at the path of the class it belongs to.
+
 ### Removed
 
 - The version-suffixed publications, for example `compiler-plugin-runtime-k2220_beta1` (#92). Each DevKit module now
