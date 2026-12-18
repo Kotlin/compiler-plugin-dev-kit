@@ -50,7 +50,6 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.external.ExternalKotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.mpp.external.ExternalKotlinTargetDescriptor
 import org.jetbrains.kotlin.gradle.plugin.mpp.external.createCompilation
 import org.jetbrains.kotlin.gradle.plugin.mpp.external.createExternalKotlinTarget
-import org.jetbrains.kotlin.gradle.plugin.mpp.external.publishSources
 import org.jetbrains.kotlin.gradle.plugin.sources.AbstractKotlinSourceSet
 import org.jetbrains.kotlin.gradle.targets.jvm.tasks.KotlinJvmTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
@@ -77,7 +76,6 @@ public const val GENERATE_TESTS_CLI_NON_JS_SOURCE_SET_NAME: String = "generateTe
 public class DevKitTarget(
     delegate: Delegate,
     override val version: KotlinToolingVersion,
-    private val isSurrogate: Boolean,
     public val forIde: Boolean,
 ) :
     DecoratedExternalKotlinTarget(delegate),
@@ -140,7 +138,7 @@ public class DevKitTarget(
         get() = super.compilerOptions as KotlinJvmCompilerOptions
 
     override val publishable: Boolean
-        get() = isSurrogate
+        get() = false
 
     override fun equals(other: Any?): Boolean = other is DevKitTarget && other.version == version
 
@@ -148,18 +146,16 @@ public class DevKitTarget(
 
     init {
         configureArtifactsTask()
-        if (isSurrogate) publishSources(mainCompilation)
     }
 
     override val kotlinComponents: Set<KotlinTargetComponent>
-        get() = if (isSurrogate) super.kotlinComponents else emptySet()
+        get() = emptySet()
 }
 
 internal fun KotlinMultiplatformExtension.createDevKitTarget(
     version: KotlinToolingVersion,
-    areDependenciesEmbedded: Boolean,
     forIde: Boolean,
-    isSurrogate: Boolean = false,
+    isFirstTarget: Boolean = false,
     preferredVersionForIdeImport: Provider<out KotlinToolingVersion>,
     ideSourceSetsConfiguration: Provider<out Configuration>,
 ) = createExternalKotlinTarget {
@@ -170,46 +166,28 @@ internal fun KotlinMultiplatformExtension.createDevKitTarget(
     targetName = version.versionName
     platformType = KotlinPlatformType.jvm
     targetFactory = ExternalKotlinTargetDescriptor.TargetFactory {
-        DevKitTarget(it, version, isSurrogate, forIde)
+        DevKitTarget(it, version, forIde)
     }
 
-    if (!isSurrogate)
-        // Deprioritize them compared to the main jar
-        for (configurable in
-            listOf(
-                apiElements,
-                runtimeElements,
-                sourcesElements,
-                apiElementsPublished,
-                runtimeElementsPublished,
-                sourcesElementsPublished,
-            )) {
-            configurable.configure { _, configuration ->
-                // TODO find way to disable these configurations instead
-                configuration.attributes.attribute(
-                    FakeKotlinCompilerVersion.attribute,
-                    FakeKotlinCompilerVersion(version),
-                )
-            }
-        }
-    if (!areDependenciesEmbedded) {
-        listOf(apiElements, apiElementsPublished).forEach {
-            it.configure { target, configuration ->
-                configuration.extendsFrom(
-                    configurations.named(target.mainCompilation.apiConfigurationName),
-                )
-            }
-        }
-        listOf(runtimeElements, runtimeElementsPublished).forEach {
-            it.configure { target, configuration ->
-                configuration.extendsFrom(
-                    configurations.named(target.mainCompilation.implementationConfigurationName),
-                    configurations.named(target.mainCompilation.runtimeOnlyConfigurationName),
-                )
-            }
+    // Deprioritize them compared to the main jar
+    for (configurable in
+        listOf(
+            apiElements,
+            runtimeElements,
+            sourcesElements,
+            apiElementsPublished,
+            runtimeElementsPublished,
+            sourcesElementsPublished,
+        )) {
+        configurable.configure { _, configuration ->
+            // TODO find way to disable these configurations instead
+            configuration.attributes.attribute(
+                FakeKotlinCompilerVersion.attribute,
+                FakeKotlinCompilerVersion(version),
+            )
         }
     }
-    if (isSurrogate)
+    if (isFirstTarget)
         configureIdeImport {
             registerDependencyResolver(
                 resolver =
