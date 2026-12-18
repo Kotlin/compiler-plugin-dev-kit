@@ -18,6 +18,7 @@ import org.gradle.api.attributes.DocsType
 import org.gradle.api.attributes.LibraryElements
 import org.gradle.api.attributes.Usage
 import org.gradle.api.attributes.java.TargetJvmEnvironment
+import org.gradle.api.component.SoftwareComponentFactory
 import org.gradle.api.file.ArchiveOperations
 import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
@@ -74,10 +75,18 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
     private val idea: IdeaModel = project.the()
     private val d8EnvSpec: D8EnvSpec = project.the()
 
-    internal open class Injected @Inject constructor(val archiveOperations: ArchiveOperations)
+    internal open class Injected
+    @Inject
+    constructor(
+        val archiveOperations: ArchiveOperations,
+        val softwareComponentFactory: SoftwareComponentFactory,
+    )
 
     internal val archiveOperations: ArchiveOperations =
         objects.newInstance<Injected>().archiveOperations
+
+    internal val softwareComponentFactory: SoftwareComponentFactory =
+        objects.newInstance<Injected>().softwareComponentFactory
 
     private var simplifiedSourceSetLayout = false
 
@@ -250,7 +259,11 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
                     TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
                     objects.named(TargetJvmEnvironment.STANDARD_JVM),
                 )
-                attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_API))
+                // Dependency resolution matches the producers' variants by this configuration's
+                // own attributes, and only this usage selects their `devkitIdeSourceSets`
+                // configurations: an artifact view's attribute override filters file-level
+                // variants of the already selected variant instead.
+                attribute(Usage.USAGE_ATTRIBUTE, objects.named(IDE_SOURCE_SETS_USAGE))
                 attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
                 attribute(
                     LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
@@ -421,12 +434,44 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
                     configurations.named(firstTarget.mainCompilation.runtimeOnlyConfigurationName),
                 )
         }
-        // Publish the source-set DAG locally as a secondary variant.
+        // Publish the source-set DAG locally as its own configuration.
         // This is used by IDE import to directly depend on local project's source sets.
-        apiElements.get().outgoing.variants.maybeCreate("devkitIdeSourceSets").apply {
-            attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(IDE_SOURCE_SETS_USAGE))
-            artifact(writeMultiVersionSourceSets.flatMap { it.outputDir })
+        // It cannot be a child variant of [apiElements]: child variants of a published
+        // configuration leak into the Gradle Module Metadata, and it is selected only through
+        // the consumer configuration's own usage attribute (see [ideSourceSetsConfiguration]) —
+        // dependency resolution matches variants by the consumer's attributes, and an artifact
+        // view's attribute override filters file-level variants only.
+        configurations.consumable("devkitIdeSourceSets") {
+            isVisible = false
+            attributes {
+                attribute(Usage.USAGE_ATTRIBUTE, objects.named(IDE_SOURCE_SETS_USAGE))
+                attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+                attribute(
+                    LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
+                    objects.named(LibraryElements.JAR),
+                )
+                attribute(
+                    TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+                    objects.named(TargetJvmEnvironment.STANDARD_JVM),
+                )
+                attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
+            }
+            if (!isPlugin) {
+                // Mirror [apiElements]: without the api dependencies, the resolution of this
+                // configuration stops at its direct dependencies and never reaches transitive
+                // DevKit projects.
+                extendsFrom(
+                    configurations.named(firstTarget.mainCompilation.apiConfigurationName),
+                )
+            }
+            outgoing.artifact(writeMultiVersionSourceSets.flatMap { it.outputDir })
         }
+        createDevKitMavenPublication(
+            softwareComponentFactory,
+            apiElements.get(),
+            runtimeElements.get(),
+            sourcesElements.get(),
+        )
     }
 
     /** Creates a JS Repl for use by the testing framework */
@@ -1161,6 +1206,8 @@ private fun Project.applyNeededPlugins() {
 
 public class DevKitCompilerPlugin : Plugin<Project> {
     override fun apply(project: Project) {
+        project.suppressKgpDefaultMultiplatformPublications()
+        project.removeKgpMultiplatformPublication()
         project.applyNeededPlugins()
         val pluginDevKit =
             project.extensions.create<DevKitCompilerConfigExtension>("pluginDevKit", project, true)
@@ -1170,6 +1217,8 @@ public class DevKitCompilerPlugin : Plugin<Project> {
 
 public class DevKitCompilerLibrary : Plugin<Project> {
     override fun apply(project: Project) {
+        project.suppressKgpDefaultMultiplatformPublications()
+        project.removeKgpMultiplatformPublication()
         project.applyNeededPlugins()
         val pluginDevKit =
             project.extensions.create<DevKitCompilerConfigExtension>("pluginDevKit", project, false)
