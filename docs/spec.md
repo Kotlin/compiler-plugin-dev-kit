@@ -360,8 +360,14 @@ commas or whitespace. A boolean property counts as true only when its value is e
       `Kotlin-Compiler-Plugin-Since-Build` and `Kotlin-Compiler-Plugin-Until-Build`.
     - The jar also includes an index of `dependencies` and `versions`, stored as `dependencies.txt` and `versions.txt`
       in `META-INF/kotlin/plugin/<classloader-id>/`. The index is used when [loading the plugin at runtime](#in-the-compiler-plugin-loading)
-    - The `mainSourcesJar` task assembles the `-sources` jar from the source sets of the first registered target's
-      `main` compilation.
+    - The `mainSourcesJar` task assembles the `-sources` jar with the sources of every version. Like the classes jar,
+      it holds a plain-consumer view at the root: the source sets of the first registered target's `main` compilation,
+      one directory per source set as in any multiplatform sources jar, plus the sources of the `entryPoint`
+      compilation at their package paths, next to its classes in the classes jar. The sources of each version sit in
+      `META-INF/kotlin/plugin/<classloader-id>/versions/`, by package path like that version's classes, so the
+      [artifact transform](#in-gradle-artifact-transform) reconstructs them like it reconstructs the classes. The
+      `versions.txt` index is the same as the classes jar's; `dependencies.txt` lists no dependency, because the
+      sources jar carries no dependency sources: every dependency publishes its own.
     - Three consumable configurations expose the jars, both to in-project consumers (see
       [In Gradle: artifact transform](#in-gradle-artifact-transform)) and to publishing. `apiElements` and
       `runtimeElements` differ only in `Usage` (`java-api` and `java-runtime`), and otherwise carry the attributes of
@@ -868,6 +874,11 @@ The transform:
 3. Copies the classpath roots into one artifact, in classpath order, ignoring `META-INF/kotlin/plugin`. If two roots
    have a file with the same path, the first root wins, as in a class loader.
 4. Names the output `<input name>-mv`.
+5. Treats the sources jar the same, because it nests the sources of every version like the classes jar. A consumer that
+   resolves sources with a version attribute — `DocsType=sources` together with `KotlinCompilerVersion` — gets a
+   `-sources-mv` jar holding that version's sources, by package path, so each source sits where the matching class
+   sits in the `-mv` classes jar. Resolving sources without a version attribute, as IDEs and plain Gradle projects
+   do, returns the published jar unchanged, with the plain-consumer view at its root.
 
 The `apiElements`, `runtimeElements`, and `sourcesElements` configurations of every target (and their `*Published`
 variants) have the extra attribute `org.jetbrains.kotlin.compiler.version.fake` ([
