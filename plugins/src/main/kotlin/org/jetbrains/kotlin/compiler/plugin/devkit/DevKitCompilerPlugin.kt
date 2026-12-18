@@ -1,4 +1,5 @@
 @file:Suppress("FINAL_UPPER_BOUND")
+@file:OptIn(ExternalKotlinTargetApi::class)
 
 package org.jetbrains.kotlin.compiler.plugin.devkit
 
@@ -11,7 +12,10 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.Task
 import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.type.ArtifactTypeDefinition.JAR_TYPE
+import org.gradle.api.attributes.Bundling
 import org.gradle.api.attributes.Category
+import org.gradle.api.attributes.DocsType
 import org.gradle.api.attributes.LibraryElements
 import org.gradle.api.attributes.Usage
 import org.gradle.api.attributes.java.TargetJvmEnvironment
@@ -21,6 +25,7 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileCollection
 import org.gradle.api.file.RelativePath
 import org.gradle.api.java.archives.internal.DefaultManifest
+import org.gradle.api.plugins.BasePlugin
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
@@ -52,10 +57,12 @@ import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.VERSIONS_FI
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.VERSIONS_PATH
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import org.jetbrains.kotlin.gradle.ExternalKotlinTargetApi
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSetTree
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinUsages
+import org.jetbrains.kotlin.gradle.plugin.mpp.external.includeSources
 import org.jetbrains.kotlin.gradle.targets.wasm.d8.D8EnvSpec
 import org.jetbrains.kotlin.gradle.targets.wasm.d8.D8Plugin
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
@@ -268,22 +275,14 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
             }
         }
 
-    private lateinit var surrogateTarget: DevKitTarget
+    private lateinit var firstTarget: DevKitTarget
 
     init {
         registerSupportedVersions()
-        // Publish the source-set DAG locally as a secondary variant.
-        // This is used by IDE import to directly depend on local project's source sets.
-        surrogateTarget.apiElementsConfiguration.outgoing.variants
-            .maybeCreate("devkitIdeSourceSets")
-            .apply {
-                attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(IDE_SOURCE_SETS_USAGE))
-                artifact(writeMultiVersionSourceSets.flatMap { it.outputDir })
-            }
     }
 
     private val entryPointCompilation =
-        surrogateTarget.compilations.create(ENTRY_POINT_COMPILATION_NAME) {
+        firstTarget.compilations.create(ENTRY_POINT_COMPILATION_NAME) {
             defaultSourceSet.kotlin.setSrcDirs(emptyList<Any>())
             defaultSourceSet.resources.setSrcDirs(listOf(genServicesDir.get()))
             tasks.named(processResourcesTaskName) { dependsOn(generateServices) }
@@ -334,10 +333,104 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
     private var generateTestsCliNonJsCompilation: DevKitCompilation? = null
     private var generateTestsJsCompilation: DevKitCompilation? = null
 
+    /** The multi-version jar consumed in-project and published: the entry point at the root. */
     private val mainJar: TaskProvider<Jar> =
-        tasks.named<Jar>(surrogateTarget.artifactsTaskName) {
+        tasks.register<Jar>("jar") {
+            description = "Assembles the multi-version jar of the plugin."
+            group = BasePlugin.BUILD_GROUP
+            isPreserveFileTimestamps = false
+            isReproducibleFileOrder = true
             from(entryPointCompilation.output.allOutputs)
         }
+
+    private val mainSourcesJar: TaskProvider<Jar> =
+        tasks.register<Jar>("mainSourcesJar") {
+            description = "Assembles a jar archive containing the sources of every version."
+            group = BasePlugin.BUILD_GROUP
+            isPreserveFileTimestamps = false
+            isReproducibleFileOrder = true
+            archiveClassifier.set("sources")
+            includeSources(firstTarget.mainCompilation)
+        }
+
+    private val apiElements =
+        configurations.consumable("apiElements") {
+            attributes {
+                attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_API))
+                attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+                attribute(
+                    LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
+                    objects.named(LibraryElements.JAR),
+                )
+                attribute(
+                    TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+                    objects.named(TargetJvmEnvironment.STANDARD_JVM),
+                )
+                attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
+            }
+        }
+
+    private val runtimeElements =
+        configurations.consumable("runtimeElements") {
+            attributes {
+                attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+                attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+                attribute(
+                    LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
+                    objects.named(LibraryElements.JAR),
+                )
+                attribute(
+                    TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+                    objects.named(TargetJvmEnvironment.STANDARD_JVM),
+                )
+                attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
+            }
+        }
+
+    private val sourcesElements =
+        configurations.consumable("sourcesElements") {
+            attributes {
+                attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+                attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.DOCUMENTATION))
+                attribute(DocsType.DOCS_TYPE_ATTRIBUTE, objects.named(DocsType.SOURCES))
+                attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+                attribute(
+                    LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
+                    objects.named(LibraryElements.JAR),
+                )
+                attribute(
+                    TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+                    objects.named(TargetJvmEnvironment.STANDARD_JVM),
+                )
+                attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
+            }
+        }
+
+    init {
+        createPublishArtifact(mainJar, JAR_TYPE, apiElements.get(), runtimeElements.get())
+        sourcesElements.get().outgoing.artifact(mainSourcesJar) { classifier = "sources" }
+        if (!isPlugin) {
+            apiElements
+                .get()
+                .extendsFrom(
+                    configurations.named(firstTarget.mainCompilation.apiConfigurationName),
+                )
+            runtimeElements
+                .get()
+                .extendsFrom(
+                    configurations.named(
+                        firstTarget.mainCompilation.implementationConfigurationName,
+                    ),
+                    configurations.named(firstTarget.mainCompilation.runtimeOnlyConfigurationName),
+                )
+        }
+        // Publish the source-set DAG locally as a secondary variant.
+        // This is used by IDE import to directly depend on local project's source sets.
+        apiElements.get().outgoing.variants.maybeCreate("devkitIdeSourceSets").apply {
+            attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(IDE_SOURCE_SETS_USAGE))
+            artifact(writeMultiVersionSourceSets.flatMap { it.outputDir })
+        }
+    }
 
     /** Creates a JS Repl for use by the testing framework */
     public val createJsRepl: TaskProvider<JsReplGeneratorTask> =
@@ -537,14 +630,13 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
                 ?: kotlinExtension
                     .createDevKitTarget(
                         version,
-                        areDependenciesEmbedded = isPlugin,
                         forIde = forIde,
-                        isSurrogate = !::surrogateTarget.isInitialized,
+                        isFirstTarget = !::firstTarget.isInitialized,
                         preferredVersionForIdeImport = preferredVersionForSharedSourceSetsInIde,
                         ideSourceSetsConfiguration = ideSourceSetsConfiguration,
                     )
                     .also {
-                        if (!::surrogateTarget.isInitialized) surrogateTarget = it
+                        if (!::firstTarget.isInitialized) firstTarget = it
                         if (generateTestsCliNonJsCompilation == null && it.isCliButNotJs)
                             generateTestsCliNonJsCompilation =
                                 it.createGenerateTestsCompilation().apply {
@@ -709,7 +801,7 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
             project.configurations.resolvable("includedDependencies") {
                 val from =
                     project.configurations.getByName(
-                        surrogateTarget.mainCompilation.runtimeDependencyConfigurationName,
+                        firstTarget.mainCompilation.runtimeDependencyConfigurationName,
                     )
                 extendsFrom(from)
                 attributes.addAllLater(from.attributes)
@@ -728,7 +820,7 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
                 isCanBeConsumed = false
                 val from =
                     project.configurations.getByName(
-                        surrogateTarget.mainCompilation.runtimeDependencyConfigurationName,
+                        firstTarget.mainCompilation.runtimeDependencyConfigurationName,
                     )
                 attributes.addAllLater(from.attributes)
 
