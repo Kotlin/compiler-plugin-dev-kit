@@ -1,9 +1,11 @@
 package org.jetbrains.kotlin.compiler.plugin.devkit
 
+import java.io.File
 import org.gradle.api.artifacts.ExternalModuleDependency
 import org.gradle.api.artifacts.dsl.DependencyHandler
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.FileCollection
+import org.gradle.api.file.RelativePath
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.Provider
 import org.gradle.kotlin.dsl.DependencyHandlerScope
@@ -191,3 +193,15 @@ internal val KotlinSourceSet.allResourceDirectories
         (this as AbstractKotlinSourceSet).withDependsOnClosure.map {
             it.resources.sourceDirectories
         }
+
+/** Finds the "expandedDir" that the fileTree uses (of the form zip-<hash>) */
+internal fun File.findExpandedDir(relativePath: RelativePath): File {
+    var expandedDir = this
+    for (segment in relativePath.segments.asList().asReversed()) {
+        check(expandedDir.name == segment) {
+            "Expected $expandedDir to have name $segment from $relativePath"
+        }
+        expandedDir = expandedDir.parentFile
+    }
+    return expandedDir
+}

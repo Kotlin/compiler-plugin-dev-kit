@@ -1,5 +1,3 @@
-@file:Suppress("FINAL_UPPER_BOUND")
-
 package org.jetbrains.kotlin.compiler.plugin.devkit
 
 import com.github.gmazzo.buildconfig.BuildConfigExtension
@@ -19,7 +17,6 @@ import org.gradle.api.file.ArchiveOperations
 import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileCollection
-import org.gradle.api.file.RelativePath
 import org.gradle.api.java.archives.internal.DefaultManifest
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
@@ -48,7 +45,6 @@ import org.jetbrains.kotlin.compiler.plugin.devkit.CompilerVersionAliases.ideBra
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.DEPENDENCIES_PATH
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.ENTRY_POINT_PATH
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.PLUGIN_PATH
-import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.VERSIONS_FILE
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.VERSIONS_PATH
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
@@ -754,16 +750,7 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
             into(classLoaderId.map { "$PLUGIN_PATH/$it/$DEPENDENCIES_PATH" }) {
                 from(dependencyTrees) {
                     eachFile {
-                        // find the "expandedDir" that the fileTree uses (of the form zip-<hash>)
-                        // and prepend it to the relative path so that each jar gets its own
-                        // directory
-                        var expandedDir = file
-                        for (segment in this.relativeSourcePath.segments.asList().asReversed()) {
-                            check(expandedDir.name == segment) {
-                                "Expected $expandedDir to have name $segment from $relativeSourcePath"
-                            }
-                            expandedDir = expandedDir.parentFile
-                        }
+                        val expandedDir = file.findExpandedDir(relativeSourcePath)
                         // relativePath is of the form someDestinationDir/relativeSourcePath/file
                         var destinationPath = relativePath
                         for (segment in this.relativeSourcePath.segments.asList().asReversed()) {
@@ -794,42 +781,7 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
             }
         }
 
-        writeJarIndex {
-            dependencies.putAll(
-                dependencyTrees.map { dependencyTrees ->
-                    buildMap {
-                        for (tree in dependencyTrees) {
-                            tree.visit {
-                                // find the "expandedDir" that the fileTree uses (of the form
-                                // zip-<hash>)
-                                // and prepend it to the relative path so that each jar gets its own
-                                // directory
-                                var expandedDir = file
-                                val segments = this.relativePath.segments.asList()
-                                for (segment in segments.asReversed()) {
-                                    check(expandedDir.name == segment) {
-                                        "Expected $expandedDir to have name $segment from $relativePath"
-                                    }
-                                    expandedDir = expandedDir.parentFile
-                                }
-                                // Detect multi-versioned dependencies and store their ID
-                                if (relativePath.lastName != VERSIONS_FILE) {
-                                    if (expandedDir.name !in this@buildMap)
-                                        put(expandedDir.name, "")
-                                } else {
-                                    val parentPath = relativePath.parent
-                                    if (
-                                        parentPath?.parent == RelativePath.parse(false, PLUGIN_PATH)
-                                    )
-                                        put(expandedDir.name, parentPath.lastName)
-                                    // otherwise, it's a random unrelated versions.txt file
-                                }
-                            }
-                        }
-                    }
-                },
-            )
-        }
+        writeJarIndex { dependencyJars.from(includedDependencies) }
     }
 
     internal fun configureTestTasks() {

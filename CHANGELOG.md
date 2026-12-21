@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Fresh builds with configuration cache enabled failed because dependencies were processed too eagerly. Such processing
+  happens at task runtime now. This issue only affected builds where a compiler plugin embedded a locally-built library.
+
 ## [0.2.3] - 2026-12-17
 
 ### Deprecated

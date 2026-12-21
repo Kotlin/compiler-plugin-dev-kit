@@ -1,15 +1,19 @@
 package org.jetbrains.kotlin.compiler.plugin.devkit
 
 import java.io.File
+import javax.inject.Inject
 import org.gradle.api.DefaultTask
+import org.gradle.api.file.ArchiveOperations
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.file.RelativePath
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
+import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.JavaExec
@@ -27,6 +31,7 @@ import org.gradle.kotlin.dsl.mapProperty
 import org.gradle.kotlin.dsl.withType
 import org.gradle.work.DisableCachingByDefault
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.DEPENDENCIES_FILE
+import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.PLUGIN_PATH
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.VERSIONS_FILE
 
 @CacheableTask
@@ -173,9 +178,11 @@ internal abstract class WriteMultiVersionSourceSets : DefaultTask() {
 
 @DisableCachingByDefault(because = "it writes simple strings to files")
 internal abstract class WriteJarIndex : DefaultTask() {
-    @get:Input val dependencies: MapProperty<String, String> = project.objects.mapProperty()
+    @get:Classpath abstract val dependencyJars: ConfigurableFileCollection
 
     @get:Input val versions: ListProperty<String> = project.objects.listProperty()
+
+    @get:Inject protected abstract val archiveOperations: ArchiveOperations
 
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
@@ -184,7 +191,22 @@ internal abstract class WriteJarIndex : DefaultTask() {
         val outputDir = outputDir.get().asFile
         outputDir.mkdirs()
         val versions = versions.get()
-        val dependencies = dependencies.get()
+        val dependencies = buildMap {
+            for (jar in dependencyJars) {
+                archiveOperations.zipTree(jar).visit {
+                    val expandedDir = file.findExpandedDir(relativePath)
+                    // Detect multi-versioned dependencies and store their ID
+                    if (relativePath.lastName != VERSIONS_FILE) {
+                        if (expandedDir.name !in this@buildMap) put(expandedDir.name, "")
+                    } else {
+                        val parentPath = relativePath.parent
+                        if (parentPath?.parent == RelativePath.parse(false, PLUGIN_PATH))
+                            put(expandedDir.name, parentPath.lastName)
+                        // otherwise, it's a random unrelated versions.txt file
+                    }
+                }
+            }
+        }
         outputDir.resolve(VERSIONS_FILE).writeText(versions.joinToString("\n"))
         outputDir
             .resolve(DEPENDENCIES_FILE)
