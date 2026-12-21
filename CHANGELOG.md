@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Fresh builds with configuration cache enabled failed because dependencies were processed too eagerly. Such processing
   happens at task runtime now. This issue only affected builds where a compiler plugin embedded a locally-built library.
+- Libraries named `kotlin-stdlib` that weren't actually `org.jetbrains.kotlin:kotlin-stdlib` were incorrectly absent
+  from plugin embedded dependencies. Now only the real `kotlin-stdlib` is excluded.
 
 ## [0.2.3] - 2026-12-17
 

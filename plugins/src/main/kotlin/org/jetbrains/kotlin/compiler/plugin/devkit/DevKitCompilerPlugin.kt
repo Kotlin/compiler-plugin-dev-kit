@@ -717,7 +717,7 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
                         KotlinCompilerVersion.noVersion,
                     )
                 }
-                exclude(module = "kotlin-stdlib")
+                exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
             }
         val includedEntryPoint =
             project.configurations.create("includedEntryPoint") {
@@ -735,7 +735,7 @@ internal constructor(project: Project, private val isPlugin: Boolean) :
                         KotlinCompilerVersion.noVersion,
                     )
                 }
-                exclude(module = "kotlin-stdlib")
+                exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
             }
         dependencies {
             includedEntryPoint("$DEV_KIT_GROUP:compiler-plugin-runtime:$DEV_KIT_VERSION")
