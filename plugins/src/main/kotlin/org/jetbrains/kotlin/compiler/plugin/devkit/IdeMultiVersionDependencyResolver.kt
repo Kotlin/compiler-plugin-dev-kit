@@ -12,9 +12,7 @@ import org.gradle.api.Project
 import org.gradle.api.artifacts.ArtifactCollection
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
-import org.gradle.api.attributes.Usage
 import org.gradle.api.provider.Provider
-import org.gradle.kotlin.dsl.named
 import org.jetbrains.kotlin.compiler.plugin.devkit.VersionResolution.resolveVersion
 import org.jetbrains.kotlin.gradle.ExternalKotlinTargetApi
 import org.jetbrains.kotlin.gradle.idea.tcs.IdeaKotlinBinaryDependency
@@ -164,9 +162,6 @@ internal fun IdeMultiVersionCompilationProjectDependencyResolver(
             ideSourceSetsConfiguration.map {
                 it.incoming
                     .artifactView {
-                        attributes {
-                            attribute(Usage.USAGE_ATTRIBUTE, objects.named(IDE_SOURCE_SETS_USAGE))
-                        }
                         isLenient = true
                         componentFilter { it is ProjectComponentIdentifier }
                     }

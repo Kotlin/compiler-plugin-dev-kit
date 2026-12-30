@@ -12,12 +12,46 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The published `-sources` jar now contains the sources of every version: the first registered version's sources and
+  the entry-point sources at the root of the jar, and each version's sources under
+  `META-INF/kotlin/plugin/<classloader-id>/versions/`. A consumer that resolves sources with the compiler-version
+  attribute gets a version-matched sources jar through the same artifact transform as the classes, with each source
+  at the path of the class it belongs to.
+
+### Changed
+
+- KGP's automatic `kotlinMultiplatform` publication can no longer be created at all: the DevKit sets
+  `kotlin.internal.mpp.createDefaultMultiplatformPublications` before it applies `kotlin("multiplatform")`
+  itself, so KGP never reads the property unset, however early `maven-publish` applies. A build whose
+  script applies `kotlin("multiplatform")` before the DevKit plugin while `maven-publish` is already
+  applied — the settings plugin's testkit applies it to every project — is the one exception: KGP
+  creates its publication before the DevKit applies, and the DevKit removes it, with a warning,
+  because tools that inspect publications when they are created see the removed one. Such a build
+  must list the DevKit plugin first.
+
+### Removed
+
+- The version-suffixed publications, for example `compiler-plugin-runtime-k2220_beta1` (#92). Each DevKit module now
+  publishes one un-suffixed publication, named after the project. Consumers of the suffixed coordinates must switch
+  to the un-suffixed ones, which now contain the classes; published POMs declare project dependencies in the
+  un-suffixed coordinates too.
+- KGP's root multiplatform publication and its `metadataApiElements` variant: a KMP consumer can no longer resolve
+  the DevKit artifacts from a `common` source set, and must resolve from a JVM or a DevKit target, as the DevKit's
+  own consumer flow does. `kotlin-tooling-metadata.json` is no longer published.
+
 ### Fixed
 
 - Fresh builds with configuration cache enabled failed because dependencies were processed too eagerly. Such processing
   happens at task runtime now. This issue only affected builds where a compiler plugin embedded a locally-built library.
 - Libraries named `kotlin-stdlib` that weren't actually `org.jetbrains.kotlin:kotlin-stdlib` were incorrectly absent
   from plugin embedded dependencies. Now only the real `kotlin-stdlib` is excluded.
+- The plain jar of every DevKit module is the multi-version jar with the classes of every supported Kotlin version,
+  so non-Gradle consumers — Maven, IDEs, plain classpaths — resolve a working jar instead of a near-empty
+  multiplatform metadata jar (#100). The jar name now matches the published Gradle Module Metadata, which could
+  never be fixed by unsetting the version suffix on KGP's publication: the metadata jar then collided with the plugin
+  jar in Gradle's artifact cache and broke hot reloading. The DevKit owns the publication now, so both jars are one.
 
 ## [0.2.3] - 2026-12-17
 

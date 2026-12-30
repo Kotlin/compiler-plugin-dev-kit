@@ -15,7 +15,9 @@ Remove these items:
 - The `build-config`, `node-gradle`, `idea`, and D8 plugins. The DevKit applies them.
 - The `test-fixtures` plugin. The DevKit has its own implementation.
 - `kotlin("jvm")`. Apply `kotlin("multiplatform")` instead, because the DevKit sets up each Kotlin version as a separate
-  target. The [multiversioning guide](../multiversioning/0-multiversioning.md) tells more about the targets.
+  target. List the DevKit plugin first: it applies `kotlin("multiplatform")` itself, before KGP can create its own
+  publications, and the later `kotlin("multiplatform")` request only enables the `kotlin { }` accessors. The
+  [multiversioning guide](../multiversioning/0-multiversioning.md) tells more about the targets.
 - The `generateTests` task, or a similar task, and its configuration. The DevKit generates the tests.
 - `Configuration`s that only bring in `testArtifacts`. The pre-DevKit template uses `setLibraryProperty` for them.
 - `Configuration`s that only bring in companion libraries. You declared these libraries in
@@ -80,8 +82,8 @@ The result looks like this. Keep other configuration only if it is specific to y
 
 ```kotlin
 plugins {
-    kotlin("multiplatform")
     pluginDevKit("compiler-plugin")
+    kotlin("multiplatform")
 }
 
 /* the source set configuration from above, if you keep the old directories */
