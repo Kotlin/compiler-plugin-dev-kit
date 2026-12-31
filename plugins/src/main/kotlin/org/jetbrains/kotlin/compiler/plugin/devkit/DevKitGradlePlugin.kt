@@ -295,9 +295,8 @@ public open class GradlePluginConfigExtension(project: Project) :
     }
 
     /**
-     * Whether to add an implementation dependency on `gradle-plugin-runtime`. Plugins that don't
-     * use its APIs can turn this off to avoid an unused dependency leaking into their published
-     * POM.
+     * Whether to add an `api` dependency on `gradle-plugin-runtime`. Plugins that don't use its
+     * APIs can turn this off to avoid an unused dependency leaking into their published POM.
      */
     public val addRuntimeDependency: Property<Boolean> = objects.property(true)
 
@@ -355,7 +354,7 @@ public open class GradlePluginConfigExtension(project: Project) :
             },
         )
 
-        main.implementationConfigurationName(
+        main.apiConfigurationName(
             addRuntimeDependency.ifTrue { "$DEV_KIT_GROUP:gradle-plugin-runtime:$DEV_KIT_VERSION" },
         )
         functionalTest.implementationConfigurationName(
